@@ -7,12 +7,12 @@ interface Props {
 }
 
 const { title, fillViewport = false } = Astro.props;
-const currentPath = Astro.url.pathname.replace(/\/$/, '');
+const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/';
 const navigation = [
+	{ href: '/', label: 'Home' },
 	{ href: '/projects', label: 'Projects' },
-    { href: '/notes', label: 'Notes'},
+	{ href: '/notes', label: 'Notes' },
 	{ href: '/resume', label: 'Resume' },
-	{ href: '/contact', label: 'Contact' },
 ];
 
 ---
@@ -42,9 +42,8 @@ const navigation = [
 	</head>
 	<body class:list={['flex flex-col bg-base-100 text-base-content', fillViewport ? 'h-dvh' : 'min-h-screen']}>
 		<header class="shrink-0 border-b border-base-300">
-			<div class="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 gap-y-2 px-4 py-3 sm:grid-cols-[1fr_auto_1fr] sm:gap-x-4 sm:px-8 sm:py-4">
-				<a class="col-span-2 w-fit font-wordmark text-3xl/tight font-black italic tracking-tight sm:col-span-1" href="/">Kenneth Lew</a>
-				<nav class="flex flex-wrap items-center gap-x-1 text-[0.8125rem] min-[360px]:gap-x-1.5 min-[360px]:text-sm sm:gap-x-8" aria-label="Main navigation">
+			<div class="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-3 py-3 min-[448px]:px-4 sm:gap-x-4 sm:px-8 sm:py-4">
+				<nav class="flex flex-wrap items-center gap-x-1 text-xs min-[448px]:gap-x-2 min-[448px]:text-sm sm:gap-x-8" aria-label="Main navigation">
 					{navigation.map(({ href, label }) => (
 						<a class="nav-link py-2 font-black" href={href} aria-current={currentPath === href ? 'page' : undefined}>
 							{label}
@@ -65,7 +64,7 @@ const navigation = [
 							</svg>
 						</a>
 					</nav>
-					<button id="theme-toggle" class="btn btn-circle btn-ghost btn-sm sm:btn-md" type="button" aria-label="Dark mode" aria-pressed="false" hidden>
+					<button id="theme-toggle" class="btn btn-circle btn-ghost btn-sm sm:btn-md" type="button" aria-label="Dark mode" aria-pressed="false">
 						<svg class="moon-icon size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 							<path d="M20.9 13.35A9 9 0 0 1 10.65 3.1 9 9 0 1 0 20.9 13.35Z" />
 						</svg>
@@ -96,10 +95,23 @@ const navigation = [
 		text-underline-offset: 0.25em;
 	}
 
-	#theme-toggle[hidden],
-	#theme-toggle[aria-pressed='true'] .moon-icon,
-	#theme-toggle[aria-pressed='false'] .sun-icon {
+	.sun-icon,
+	:global(html[data-theme='dark']) .moon-icon {
 		display: none;
+	}
+
+	:global(html[data-theme='dark']) .sun-icon {
+		display: block;
+	}
+
+	@media (prefers-color-scheme: dark) {
+		:global(html:not([data-theme])) .moon-icon {
+			display: none;
+		}
+
+		:global(html:not([data-theme])) .sun-icon {
+			display: block;
+		}
 	}
 </style>
 
@@ -113,7 +125,6 @@ const navigation = [
 		const syncToggle = () => themeToggle.setAttribute('aria-pressed', String(isDark()));
 
 		syncToggle();
-		themeToggle.hidden = false;
 		systemTheme.addEventListener('change', syncToggle);
 
 		themeToggle.addEventListener('click', () => {

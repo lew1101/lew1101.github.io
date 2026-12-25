@@ -72,11 +72,14 @@
 		uniform vec2 u_pointer;
 		uniform float u_angle;
 		uniform float u_zoom;
+		uniform int u_iterations;
 		uniform vec3 u_shadow;
 		uniform vec3 u_mid;
 		uniform vec3 u_highlight;
 		uniform bool u_lightTheme;
-		uniform bool u_multisample;
+		#ifdef JULIA_MULTISAMPLING
+		uniform int u_samples;
+		#endif
 
 		vec3 gradient(float amount) {
 			vec3 base = mix(u_shadow, u_mid, smoothstep(0.04, 0.67, amount));
@@ -85,13 +88,18 @@
 
 		vec4 sampleJulia(vec2 z, float direction, float pixelSize, bool checkEdge, out bool refine) {
 			// Smooth escape time and a circular orbit trap color the Julia boundary.
-			float steps = 88.0;
+			float steps = float(u_iterations);
 			float trap = 1.0;
 			float radiusSquared = dot(z, z);
 			float derivativeSquared = 1.0;
+			bool measureDistance = checkEdge;
+			#ifdef GL_FRAGMENT_PRECISION_HIGH
+			measureDistance = measureDistance || u_lightTheme;
+			#endif
 			bool escaped = false;
-			for (int i = 0; i < 88; i++) {
-				if (checkEdge) {
+			for (int i = 0; i < 120; i++) {
+				if (i >= u_iterations) break;
+				if (measureDistance) {
 					derivativeSquared = clamp(4.0 * radiusSquared * derivativeSquared, 0.0001, derivativeLimit);
 				}
 				z = vec2(z.x * z.x - z.y * z.y, 2.0 * z.x * z.y) + u_seed;
@@ -106,24 +114,39 @@
 
 			float trapGlow = exp(-10.0 * trap);
 			vec3 color = gradient(0.02 + 0.38 * direction + 0.08 * trapGlow);
-			float alpha = u_lightTheme ? 0.84 : 0.79;
+			float alpha = 0.79;
+			if (u_lightTheme) {
+				color = gradient(0.07 + 0.22 * direction);
+				alpha = 0.40;
+			}
 			refine = checkEdge && derivativeSquared > 128.0;
 			if (escaped) {
 				float glow = smoothstep(2.4, 15.5, steps);
 				float depth = smoothstep(5.5, 31.0, steps);
 				float band = 0.5 + 0.5 * cos(0.61 * steps);
-				float filament = smoothstep(0.38, 0.95, band) * smoothstep(6.0, 17.0, steps);
+				// The tightest rings are subpixel. Reduce their oscillation without softening the silhouette.
+				float contrast = 1.0 - 0.78 * smoothstep(16.0, 52.0, steps);
+				float filament = mix(0.42, smoothstep(0.38, 0.95, band), contrast) * smoothstep(6.0, 17.0, steps);
 				color = gradient(0.03 + 0.55 * direction + 0.26 * depth + 0.20 * filament + 0.06 * trapGlow);
 				alpha = 0.47 * glow + 0.31 * depth + 0.20 * filament;
 				if (u_lightTheme) {
-					// On white, concentrate the opacity and contrast on the filaments.
-					float edge = smoothstep(6.5, 10.2, steps);
-					color = gradient(0.02 + 0.46 * direction + 0.24 * depth + 0.30 * filament + 0.04 * trapGlow);
-					alpha = edge * (0.60 + 0.25 * depth + 0.15 * filament);
+				// On the light background, darker escape bands trace the fine structure.
+				float structure = smoothstep(12.0, 20.0, steps);
+				float rim = smoothstep(9.5, 12.5, steps) * (1.0 - structure);
+				float tone = 0.25 + 0.57 * direction + 0.21 * (1.0 - depth);
+				color = gradient(tone - 0.43 * filament);
+				alpha = structure * (0.20 + 0.38 * depth + 0.40 * filament) + 0.025 * rim;
 				}
-				if (checkEdge) {
+				if (measureDistance) {
 					float distanceToSet = 0.25 * sqrt(radiusSquared / derivativeSquared) * log(radiusSquared);
-					refine = distanceToSet < 1.5 * pixelSize;
+					refine = checkEdge && distanceToSet < 1.5 * pixelSize;
+					#ifdef GL_FRAGMENT_PRECISION_HIGH
+					if (u_lightTheme) {
+						// Keep the remaining halo close to the Julia boundary.
+						float nearBoundary = 1.0 - smoothstep(0.006, 0.028, distanceToSet);
+						alpha *= mix(0.10, 1.0, nearBoundary);
+					}
+					#endif
 				}
 			}
 			return vec4(color * alpha, alpha);
@@ -132,7 +155,14 @@
 		void main() {
 			float side = min(u_resolution.x, u_resolution.y);
 			vec2 uv = (2.0 * gl_FragCoord.xy - u_resolution) / side;
-			float fade = 1.0 - smoothstep(u_lightTheme ? 0.70 : 0.54, 0.99, length(uv));
+			float fade = 1.0 - smoothstep(0.54, 0.99, length(uv));
+			if (u_lightTheme) {
+				// Shift the fade right and ease it out before the canvas edge.
+				vec2 ellipse = (uv - vec2(0.12, 0.0)) / vec2(1.10, 0.96);
+				float ovalFade = 1.0 - smoothstep(0.63, 1.01, length(ellipse));
+				float rightFade = smoothstep(0.72, 0.995, uv.x);
+				fade = ovalFade * (1.0 - rightFade * rightFade);
+			}
 			if (fade <= 0.0) {
 				gl_FragColor = vec4(0.0);
 				return;
@@ -147,15 +177,26 @@
 			float direction = clamp(0.52 + dot(uv, vec2(0.49, 0.37)), 0.0, 1.0);
 			float pixelSize = 3.12 / (u_zoom * side);
 			bool refine;
-			vec4 color = sampleJulia(z, direction, pixelSize, u_multisample, refine);
+			#ifdef JULIA_MULTISAMPLING
+			vec4 color = sampleJulia(z, direction, pixelSize, u_samples > 1, refine);
 			if (refine) {
-				// Extra orbit samples resolve sharp filaments without blurring their colors.
-				vec2 offset = rotation * vec2(0.37, 0.29) * pixelSize;
+				// A rotated grid covers edges in both directions. Average premultiplied samples.
+				vec2 offset = rotation * vec2(0.125, 0.375) * pixelSize;
 				bool unused;
-				vec4 before = sampleJulia(z - offset, direction, pixelSize, false, unused);
-				vec4 after = sampleJulia(z + offset, direction, pixelSize, false, unused);
-				color = 0.5 * color + 0.25 * (before + after);
+				vec4 pair = sampleJulia(z - offset, direction, pixelSize, false, unused)
+					+ sampleJulia(z + offset, direction, pixelSize, false, unused);
+				if (u_samples == 4) {
+					vec2 crossOffset = rotation * vec2(0.375, -0.125) * pixelSize;
+					pair += sampleJulia(z - crossOffset, direction, pixelSize, false, unused)
+						+ sampleJulia(z + crossOffset, direction, pixelSize, false, unused);
+					color = 0.25 * pair;
+				} else {
+					color = 0.5 * color + 0.25 * pair;
+				}
 			}
+			#else
+			vec4 color = sampleJulia(z, direction, pixelSize, false, refine);
+			#endif
 
 			gl_FragColor = vec4(color.rgb / max(color.a, 0.0001), color.a * fade);
 		}
@@ -163,30 +204,27 @@
 
 	const palettes = {
 		dark: { shadow: [7, 25, 47], mid: [0, 112, 192], highlight: [147, 235, 242] },
-		light: { shadow: [128, 37, 7], mid: [231, 73, 4], highlight: [255, 154, 38] },
+		light: { shadow: [117, 19, 85], mid: [175, 31, 115], highlight: [223, 64, 145] },
 	};
 
 	// The four stills in the fallback image follow this order, row by row.
 	const presets = [
-		{ real: -0.77, imaginary: -0.105, angle: 0.25, focusX: 0.44, focusY: 0.18 },
-		{ real: 0.285, imaginary: 0.01, angle: -0.36, focusX: 0.22, focusY: 0.32 },
-		{ real: -0.70176, imaginary: -0.3842, angle: 0.49, focusX: 0.52, focusY: 0.20 },
-		{ real: -0.835, imaginary: -0.2321, angle: 0.30, focusX: 0.49, focusY: 0.12 },
+		{ real: -0.77, imaginary: -0.105, morph: 0.005, angle: 0.25, focusX: 0.44, focusY: 0.18 },
+		{ real: 0.285, imaginary: 0.01, morph: 0.003, angle: -0.36, focusX: 0.22, focusY: 0.32 },
+		{ real: -0.70176, imaginary: -0.3842, morph: 0.004, angle: 0.49, focusX: 0.52, focusY: 0.20 },
+		{ real: -0.835, imaginary: -0.2321, morph: 0.004, angle: 0.30, focusX: 0.49, focusY: 0.12 },
 	];
 
-	function createRenderer(canvas: HTMLCanvasElement, preset: (typeof presets)[number]) {
-		const gl = canvas.getContext('webgl', {
-			alpha: true,
-			antialias: false,
-			depth: false,
-			premultipliedAlpha: false,
-			powerPreference: 'low-power',
-		});
-		if (!gl) return null;
+	const qualityLevels = [
+		{ scale: 1, samples: 4 },
+		{ scale: 0.84, samples: 3 },
+		{ scale: 0.68, samples: 1 },
+	];
 
+	function createProgram(gl: WebGLRenderingContext, fragment: string) {
 		const program = gl.createProgram();
 		if (!program) return null;
-		for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragmentSource]] as const) {
+		for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragment]] as const) {
 			const shader = gl.createShader(type);
 			if (!shader) {
 				gl.deleteProgram(program);
@@ -204,9 +242,28 @@
 		}
 
 		gl.linkProgram(program);
+		if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+			gl.deleteProgram(program);
+			return null;
+		}
+		return program;
+	}
+
+	function createRenderer(canvas: HTMLCanvasElement, preset: (typeof presets)[number]) {
+		const gl = canvas.getContext('webgl', {
+			alpha: true,
+			antialias: false,
+			depth: false,
+			premultipliedAlpha: false,
+			powerPreference: 'low-power',
+		});
+		if (!gl) return null;
+
+		// Keep animation available on drivers that cannot compile the multisample shader.
+		const program = createProgram(gl, `#define JULIA_MULTISAMPLING\n${fragmentSource}`) ?? createProgram(gl, fragmentSource);
+		if (!program) return null;
 		const triangle = gl.createBuffer();
-		if (!gl.getProgramParameter(program, gl.LINK_STATUS) || !triangle) {
-			gl.deleteBuffer(triangle);
+		if (!triangle) {
 			gl.deleteProgram(program);
 			return null;
 		}
@@ -223,13 +280,14 @@
 		const pointer = gl.getUniformLocation(program, 'u_pointer');
 		const center = gl.getUniformLocation(program, 'u_center');
 		const zoom = gl.getUniformLocation(program, 'u_zoom');
+		const angle = gl.getUniformLocation(program, 'u_angle');
+		const seed = gl.getUniformLocation(program, 'u_seed');
+		const iterations = gl.getUniformLocation(program, 'u_iterations');
 		const shadow = gl.getUniformLocation(program, 'u_shadow');
 		const mid = gl.getUniformLocation(program, 'u_mid');
 		const highlight = gl.getUniformLocation(program, 'u_highlight');
 		const lightTheme = gl.getUniformLocation(program, 'u_lightTheme');
-		const multisample = gl.getUniformLocation(program, 'u_multisample');
-		gl.uniform2f(gl.getUniformLocation(program, 'u_seed'), preset.real, preset.imaginary);
-		gl.uniform1f(gl.getUniformLocation(program, 'u_angle'), preset.angle);
+		const samples = gl.getUniformLocation(program, 'u_samples');
 
 		const setPalette = (theme: keyof typeof palettes) => {
 			const palette = palettes[theme];
@@ -239,8 +297,8 @@
 			gl.uniform1i(lightTheme, theme === 'light' ? 1 : 0);
 		};
 
-		const draw = (width: number, height: number, progress: number, x: number, y: number, quality: number) => {
-			const density = Math.min(Math.max(window.devicePixelRatio || 1, 1.15), 1.75, 1024 / Math.max(width, height)) * quality;
+		const draw = (width: number, height: number, progress: number, phase: number, x: number, y: number, quality: (typeof qualityLevels)[number]) => {
+			const density = Math.min(Math.max(window.devicePixelRatio || 1, 1.25), 2, 1216 / Math.max(width, height)) * quality.scale;
 			const bufferWidth = Math.max(1, Math.round(width * density));
 			const bufferHeight = Math.max(1, Math.round(height * density));
 			if (canvas.width !== bufferWidth || canvas.height !== bufferHeight) {
@@ -252,7 +310,13 @@
 			gl.uniform2f(pointer, x, y);
 			gl.uniform2f(center, preset.focusX * progress, preset.focusY * progress);
 			gl.uniform1f(zoom, 2.8 ** progress);
-			gl.uniform1i(multisample, quality === 1 ? 1 : 0);
+			gl.uniform1f(angle, preset.angle + 0.11 * Math.sin(phase));
+			// A small loop around the selected c keeps its shape distinct while it morphs.
+			const morphPhase = phase * (56 / 43);
+			gl.uniform2f(seed, preset.real + preset.morph * Math.sin(morphPhase),
+				preset.imaginary + 0.65 * preset.morph * Math.sin(2 * morphPhase));
+			gl.uniform1i(iterations, 88 + Math.round(32 * progress));
+			if (samples) gl.uniform1i(samples, quality.samples);
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 		};
 		return { setPalette, draw };
@@ -289,11 +353,8 @@
 		let frame = 0;
 		let lastDraw: number | null = null;
 		let slowDraws = 0;
-		let quality = 1;
+		let qualityLevel = 0;
 		let seconds = 0;
-		let wheelInput = 0;
-		let zoomVelocity = 0;
-		let wheelZoom = 0;
 		let x = 0;
 		let y = 0;
 		let targetX = 0;
@@ -309,29 +370,24 @@
 			const elapsed = lastDraw === null ? 0 : now - lastDraw;
 			if (lastDraw !== null && elapsed < 32) return;
 			lastDraw = now;
-			// Keep the larger drawing buffer only while frame timing can support it.
-			if (quality === 1) {
+			// Reduce the drawing buffer before dropping edge samples on slower devices.
+			if (qualityLevel < qualityLevels.length - 1) {
 				slowDraws = Math.max(0, slowDraws + (elapsed > 54 ? 1 : -1));
-				if (slowDraws >= 8) quality = 0.8;
+				if (slowDraws >= 8) {
+					qualityLevel++;
+					slowDraws = 0;
+				}
 			}
 			const delta = Math.min(elapsed / 1000, 0.1);
 			seconds += delta;
 
-			// Low-pass the wheel impulse as a velocity and release its offset gradually.
-			wheelInput *= Math.exp(-2.2 * delta);
-			zoomVelocity += (wheelInput - zoomVelocity) * (1 - Math.exp(-7 * delta));
-			const release = Math.exp(-0.55 * delta);
-			wheelZoom = wheelZoom * release + zoomVelocity * ((1 - release) / 0.55);
-			const automaticZoom = (1 - Math.cos((seconds * 2 * Math.PI) / 56)) * 0.5;
-			const headroom = wheelZoom >= 0 ? 1 - automaticZoom : automaticZoom;
-			// Ease into either zoom limit with a continuous response through zero.
-			const offset = -Math.expm1(-Math.abs(wheelZoom) / Math.max(headroom, 0.001)) * headroom;
-			const progress = automaticZoom + Math.sign(wheelZoom) * offset;
+			const phase = (seconds * 2 * Math.PI) / 56;
+			const progress = (1 - Math.cos(phase)) * 0.5;
 
 			const ease = 1 - Math.exp(-4 * delta);
 			x += (targetX - x) * ease;
 			y += (targetY - y) * ease;
-			renderer?.draw(width, height, progress, x, y, quality);
+			renderer?.draw(width, height, progress, phase, x, y, qualityLevels[qualityLevel]);
 			if (!element.hasAttribute('data-rendering')) element.setAttribute('data-rendering', '');
 		}
 
@@ -383,17 +439,6 @@
 			unavailable = false;
 			updatePlayback();
 		});
-
-		element.addEventListener('wheel', (event) => {
-			if (!frame || reducedMotion.matches || event.ctrlKey || event.shiftKey) return;
-			const mode = event.deltaMode;
-			const vertical = event.deltaY;
-			if (!vertical || Math.abs(vertical) < Math.abs(event.deltaX)) return;
-			const unit = mode === WheelEvent.DOM_DELTA_LINE ? 16 : mode === WheelEvent.DOM_DELTA_PAGE ? height : 1;
-			const impulse = -vertical * unit * 0.007;
-			const input = impulse * wheelInput < 0 ? 0 : wheelInput;
-			wheelInput = Math.max(-3.5, Math.min(3.5, input + impulse));
-		}, { passive: true });
 
 		element.addEventListener('pointermove', (event) => {
 			if (event.pointerType !== 'mouse') return;

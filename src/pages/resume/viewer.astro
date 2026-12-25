@@ -7,7 +7,7 @@ import 'pdfjs-dist/web/pdf_viewer.css';
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width" />
-		<title>Kenneth Lew’s résumé</title>
+		<title>Kenneth Lew's résumé</title>
 	</head>
 	<body>
 		<p id="viewer-status" role="status">
@@ -71,7 +71,7 @@ import 'pdfjs-dist/web/pdf_viewer.css';
 			eventBus.on('pagerendered', ({ error }) => {
 				if (error) {
 					container.hidden = true;
-					message.textContent = 'The preview couldn’t load. ';
+					message.textContent = 'The preview couldn\'t load. ';
 					return;
 				}
 				status.hidden = true;
