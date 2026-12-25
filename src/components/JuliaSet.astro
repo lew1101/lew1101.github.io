@@ -65,6 +65,13 @@
 		precision mediump float;
 		const float derivativeLimit = 16384.0;
 		#endif
+	#ifdef FRACTAL_CUBIC
+	const float escapeRadiusSquared = 16.0;
+	const float logDegree = 1.5849625; // log2(3)
+	#else
+	const float escapeRadiusSquared = 64.0;
+	const float logDegree = 1.0;
+	#endif
 
 		uniform vec2 u_resolution;
 		uniform vec2 u_seed;
@@ -100,12 +107,21 @@
 			for (int i = 0; i < 120; i++) {
 				if (i >= u_iterations) break;
 				if (measureDistance) {
+					#ifdef FRACTAL_CUBIC
+					derivativeSquared = clamp(9.0 * radiusSquared * radiusSquared * derivativeSquared, 0.0001, derivativeLimit);
+					#else
 					derivativeSquared = clamp(4.0 * radiusSquared * derivativeSquared, 0.0001, derivativeLimit);
+					#endif
 				}
+				#ifdef FRACTAL_CUBIC
+				vec2 squared = z * z;
+				z = vec2(z.x * (squared.x - 3.0 * squared.y), z.y * (3.0 * squared.x - squared.y)) + u_seed;
+				#else
 				z = vec2(z.x * z.x - z.y * z.y, 2.0 * z.x * z.y) + u_seed;
+				#endif
 				radiusSquared = dot(z, z);
-				if (radiusSquared > 64.0) {
-					steps = float(i) + 2.0 - log2(0.5 * log2(radiusSquared));
+				if (radiusSquared > escapeRadiusSquared) {
+					steps = float(i) + 2.0 - log2(0.5 * log2(radiusSquared)) / logDegree;
 					escaped = true;
 					break;
 				}
@@ -172,7 +188,6 @@
 			float sine = sin(angle);
 			float cosine = cos(angle);
 			mat2 rotation = mat2(cosine, sine, -sine, cosine);
-			// Sample a smaller area of the same Julia set as the camera zooms in.
 			vec2 z = u_center + (rotation * (uv * 1.56) + 0.032 * u_pointer) / u_zoom;
 			float direction = clamp(0.52 + dot(uv, vec2(0.49, 0.37)), 0.0, 1.0);
 			float pixelSize = 3.12 / (u_zoom * side);
@@ -207,12 +222,32 @@
 		light: { shadow: [117, 19, 85], mid: [175, 31, 115], highlight: [223, 64, 145] },
 	};
 
-	// The four stills in the fallback image follow this order, row by row.
-	const presets = [
-		{ real: -0.77, imaginary: -0.105, morph: 0.005, angle: 0.25, focusX: 0.44, focusY: 0.18 },
-		{ real: 0.285, imaginary: 0.01, morph: 0.003, angle: -0.36, focusX: 0.22, focusY: 0.32 },
-		{ real: -0.70176, imaginary: -0.3842, morph: 0.004, angle: 0.49, focusX: 0.52, focusY: 0.20 },
-		{ real: -0.835, imaginary: -0.2321, morph: 0.004, angle: 0.30, focusX: 0.49, focusY: 0.12 },
+	type Point = [number, number];
+	type FractalView = {
+		family: 'quadratic' | 'cubic';
+		seed: Point;
+		morph: number;
+		angle: number;
+		focus: Point;
+	};
+
+	const presets: FractalView[] = [
+		{ family: 'quadratic', seed: [-0.77, -0.105], morph: 0.005, angle: 0.25, focus: [0.44, 0.18] },
+		{ family: 'quadratic', seed: [0.285, 0.01], morph: 0.003, angle: -0.36, focus: [0.22, 0.32] },
+		{ family: 'quadratic', seed: [-0.70176, -0.3842], morph: 0.004, angle: 0.49, focus: [0.52, 0.20] },
+		{ family: 'quadratic', seed: [-0.835, -0.2321], morph: 0.004, angle: 0.30, focus: [0.49, 0.12] },
+		{ family: 'quadratic', seed: [-0.8, 0.156], morph: 0.004, angle: -0.57, focus: [0.48, -0.20] },
+		{ family: 'quadratic', seed: [-0.74543, 0.11301], morph: 0.002, angle: 0.12, focus: [0.45, -0.24] },
+		{ family: 'quadratic', seed: [-0.4, 0.6], morph: 0.006, angle: 0.65, focus: [0.34, 0.25] },
+		{ family: 'quadratic', seed: [-0.12256, 0.74486], morph: 0.006, angle: -0.21, focus: [0.23, 0.48] },
+		{ family: 'cubic', seed: [0.4397, 0.02307], morph: 0.004, angle: -0.10, focus: [0.32, 0.17] },
+		{ family: 'cubic', seed: [0.49974, 0.08127], morph: 0.004, angle: 0.48, focus: [0.33, -0.25] },
+		{ family: 'cubic', seed: [0.547, 0.29], morph: 0.005, angle: -0.32, focus: [0.37, 0.19] },
+		{ family: 'cubic', seed: [0.51, 0.46], morph: 0.005, angle: 0.34, focus: [0.30, -0.34] },
+		{ family: 'cubic', seed: [0.38, 0.65], morph: 0.005, angle: -0.56, focus: [0.21, 0.36] },
+		{ family: 'cubic', seed: [0.18, 0.752], morph: 0.004, angle: 0.73, focus: [0.44, 0.13] },
+		{ family: 'cubic', seed: [0.07462, 0.77536], morph: 0.004, angle: 0.54, focus: [0.18, -0.36] },
+		{ family: 'cubic', seed: [0.16945, 0.82496], morph: 0.003, angle: -0.23, focus: [0.34, -0.15] },
 	];
 
 	const qualityLevels = [
@@ -249,7 +284,7 @@
 		return program;
 	}
 
-	function createRenderer(canvas: HTMLCanvasElement, preset: (typeof presets)[number]) {
+	function createRenderer(canvas: HTMLCanvasElement, preset: FractalView) {
 		const gl = canvas.getContext('webgl', {
 			alpha: true,
 			antialias: false,
@@ -260,7 +295,9 @@
 		if (!gl) return null;
 
 		// Keep animation available on drivers that cannot compile the multisample shader.
-		const program = createProgram(gl, `#define JULIA_MULTISAMPLING\n${fragmentSource}`) ?? createProgram(gl, fragmentSource);
+		const cubic = preset.family === 'cubic';
+		const source = cubic ? `#define FRACTAL_CUBIC\n${fragmentSource}` : fragmentSource;
+		const program = createProgram(gl, `#define JULIA_MULTISAMPLING\n${source}`) ?? createProgram(gl, source);
 		if (!program) return null;
 		const triangle = gl.createBuffer();
 		if (!triangle) {
@@ -308,13 +345,17 @@
 			}
 			gl.uniform2f(resolution, bufferWidth, bufferHeight);
 			gl.uniform2f(pointer, x, y);
-			gl.uniform2f(center, preset.focusX * progress, preset.focusY * progress);
-			gl.uniform1f(zoom, 2.8 ** progress);
-			gl.uniform1f(angle, preset.angle + 0.11 * Math.sin(phase));
-			// A small loop around the selected c keeps its shape distinct while it morphs.
+			const magnification = 2.8 ** progress;
+			// Scale the orbit with the viewport so it stays near the selected detail as it zooms.
+			const panX = cubic ? 0.22 * Math.sin(2 * phase) / magnification : 0;
+			const panY = cubic ? 0.16 * Math.sin(3 * phase) / magnification : 0;
+			gl.uniform2f(center, preset.focus[0] * progress + panX, preset.focus[1] * progress + panY);
+			gl.uniform1f(zoom, magnification);
+			gl.uniform1f(angle, preset.angle + (cubic ? 0.18 * Math.sin(2 * phase) : 0.11 * Math.sin(phase)));
+			// The Julia parameter traces a small loop around its starting value.
 			const morphPhase = phase * (56 / 43);
-			gl.uniform2f(seed, preset.real + preset.morph * Math.sin(morphPhase),
-				preset.imaginary + 0.65 * preset.morph * Math.sin(2 * morphPhase));
+			gl.uniform2f(seed, preset.seed[0] + preset.morph * Math.sin(morphPhase),
+				preset.seed[1] + 0.65 * preset.morph * Math.sin(2 * morphPhase));
 			gl.uniform1i(iterations, 88 + Math.round(32 * progress));
 			if (samples) gl.uniform1i(samples, quality.samples);
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -325,19 +366,24 @@
 	function mountJuliaSet(element: HTMLElement) {
 		let variant = Math.floor(Math.random() * presets.length);
 		try {
-			if (sessionStorage.getItem('julia-variant') === String(variant)) {
+			if (sessionStorage.getItem('fractal-variant') === String(variant)) {
 				variant = (variant + 1 + Math.floor(Math.random() * (presets.length - 1))) % presets.length;
 			}
-			sessionStorage.setItem('julia-variant', String(variant));
+			sessionStorage.setItem('fractal-variant', String(variant));
 		} catch {
 			// Preset selection still works when browser storage is unavailable.
 		}
-		const preset = {
-			...presets[variant],
-			angle: presets[variant].angle + (Math.random() - 0.5) * 0.18,
+		const { seed: [real, imaginary], morph, ...base } = presets[variant];
+		const preset: FractalView = {
+			...base,
+			morph,
+			seed: [real + (Math.random() - 0.5) * morph, imaginary + (Math.random() - 0.5) * morph],
+			angle: base.angle + (Math.random() - 0.5) * 0.18,
 		};
-		element.style.setProperty('--fallback-x', variant % 2 ? '100%' : '0%');
-		element.style.setProperty('--fallback-y', variant >= 2 ? '100%' : '0%');
+		// The fallback atlases have four stills in a 2×2 grid.
+		const still = variant % 4;
+		element.style.setProperty('--fallback-x', still % 2 ? '100%' : '0%');
+		element.style.setProperty('--fallback-y', still >= 2 ? '100%' : '0%');
 
 		const canvas = element.querySelector('canvas');
 		if (!canvas || !('IntersectionObserver' in window) || !('ResizeObserver' in window)) return;
@@ -392,14 +438,14 @@
 		}
 
 		const updatePlayback = () => {
-			const useFallback = reducedMotion.matches || unavailable;
-			if (useFallback) element.removeAttribute('data-rendering');
-			if (useFallback || !intersecting || document.hidden || width < 1 || height < 1) {
+			if (unavailable) element.removeAttribute('data-rendering');
+			const canRender = !unavailable && intersecting && !document.hidden && width >= 1 && height >= 1;
+			if (!canRender || reducedMotion.matches) {
 				window.cancelAnimationFrame(frame);
 				frame = 0;
 				lastDraw = null;
-				return;
 			}
+			if (!canRender) return;
 			if (!renderer) {
 				try {
 					renderer = createRenderer(canvas, preset);
@@ -412,7 +458,16 @@
 				}
 				updatePalette();
 			}
-			if (!frame) frame = window.requestAnimationFrame(draw);
+			if (reducedMotion.matches) {
+				renderer.draw(width, height, 0.35, 0, 0, 0, qualityLevels[qualityLevel]);
+				element.setAttribute('data-rendering', '');
+			} else if (!frame) {
+				frame = window.requestAnimationFrame(draw);
+			}
+		};
+		const refreshTheme = () => {
+			updatePalette();
+			if (reducedMotion.matches) updatePlayback();
 		};
 
 		new ResizeObserver(([entry]) => {
@@ -427,8 +482,8 @@
 
 		document.addEventListener('visibilitychange', updatePlayback);
 		reducedMotion.addEventListener('change', updatePlayback);
-		systemTheme.addEventListener('change', updatePalette);
-		new MutationObserver(updatePalette).observe(root, { attributeFilter: ['data-theme'] });
+		systemTheme.addEventListener('change', refreshTheme);
+		new MutationObserver(refreshTheme).observe(root, { attributeFilter: ['data-theme'] });
 		canvas.addEventListener('webglcontextlost', (event) => {
 			event.preventDefault();
 			renderer = null;

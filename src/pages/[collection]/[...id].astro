@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
+
 import ArticleLayout from '../../layouts/ArticleLayout.astro';
 
 export async function getStaticPaths() {
@@ -17,7 +18,9 @@ interface Props {
 
 const { entry } = Astro.props;
 const { Content } = await render(entry);
+
 const { title, description, image, imageAlt } = entry.data;
+
 const imageSrc = typeof image === 'string' ? image : image?.src;
 const sectionTitle = entry.collection === 'notes' ? 'Notes' : 'Projects';
 ---
