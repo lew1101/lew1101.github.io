@@ -1,0 +1,32 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const resumeUrl = '/assets/resume.pdf';
+---
+
+<BaseLayout title="Resume" fillViewport>
+	<div class="mx-auto flex min-h-0 w-full max-w-[1100px] flex-1 flex-col gap-2 pt-6 sm:w-[94vw]">
+		<div class="flex shrink-0 items-center justify-end gap-2 px-3 sm:px-0">
+			<a class="btn btn-ghost btn-sm" href={resumeUrl} download>Download PDF</a>
+			<a
+				class="btn btn-circle btn-ghost btn-sm"
+				href={resumeUrl}
+				target="_blank"
+				rel="noopener"
+				aria-label="Open PDF in new tab"
+				title="Open in new tab"
+			>
+				<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M13 5h6v6m0-6-9 9m8-1v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+				</svg>
+			</a>
+		</div>
+		<div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg shadow-xs">
+			<iframe
+				class="block min-h-0 w-full flex-1 border-0"
+				src="/resume/viewer/"
+				title="Kenneth Lew’s résumé (PDF)"
+			></iframe>
+		</div>
+	</div>
+</BaseLayout>

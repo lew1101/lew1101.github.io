@@ -1,16 +1,18 @@
 ---
+import JuliaSet from '../components/JuliaSet.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<BaseLayout>
+	<section class="grid grid-cols-1 items-center gap-2 py-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-8 md:py-8" aria-labelledby="home-name">
+		<div>
+			<h1 id="home-name" class="font-wordmark text-[clamp(2.375rem,6vw,4rem)] leading-tight font-black italic tracking-tight">
+				Kenneth Lew
+			</h1>
+			<p class="mt-4 max-w-[36ch] text-base leading-relaxed text-base-content/75 sm:text-lg">
+				I’m an Engineering Physics student at UBC interested in embedded systems, control theory, and robotics.
+			</p>
+		</div>
+		<JuliaSet />
+	</section>
+</BaseLayout>
