@@ -1,5 +1,19 @@
+---
+import { fallbackUrl, fallbackWidths, type Theme } from './julia-presets';
+
+const stillSources = (theme: Theme) => fallbackWidths.map(width => `${fallbackUrl(0, theme, width)} ${width}w`).join(', ');
+const stillSizes = '(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)';
+---
+
 <div class="julia-set" data-julia-set aria-hidden="true">
-	<div class="julia-fallback"></div>
+	<div class="julia-fallback">
+		<noscript>
+			<picture>
+				<source media="(prefers-color-scheme: dark)" srcset={stillSources('dark')} sizes={stillSizes} />
+				<img src={fallbackUrl(0, 'light', 864)} srcset={stillSources('light')} sizes={stillSizes} alt="" />
+			</picture>
+		</noscript>
+	</div>
 	<canvas></canvas>
 </div>
 
@@ -41,30 +55,21 @@
 		width: var(--plane-size);
 		aspect-ratio: 1;
 		translate: -50% -50%;
-		background: var(--fallback-image, none) var(--fallback-x, 0%) center / 200% 100% no-repeat;
+	}
+
+	.julia-fallback :global(img) {
+		display: block;
+		width: 100%;
+		height: 100%;
 	}
 
 	:global(html[data-theme='dark']) .julia-set {
 		--copy-fade-reduction: 20%;
 	}
 
-	:global(html[data-theme='dark']) .julia-fallback {
-		--fallback-x: 100%;
-	}
-
 	@media (prefers-color-scheme: dark) {
 		:global(html:not([data-theme])) .julia-set {
 			--copy-fade-reduction: 20%;
-		}
-
-		:global(html:not([data-theme])) .julia-fallback {
-			--fallback-x: 100%;
-		}
-	}
-
-	@media (scripting: none) {
-		.julia-fallback {
-			--fallback-image: url('/assets/julia-fallbacks/1.webp?v=2');
 		}
 	}
 
@@ -94,6 +99,8 @@
 </style>
 
 <script>
+	import { fallbackUrl, fallbackWidths, presets, renderDensity, type FractalView, type Point } from './julia-presets';
+
 	const vertexSource = /* glsl */ `
 		attribute vec2 a_position;
 		void main() {
@@ -254,35 +261,7 @@
 		light: { shadow: [117, 19, 85], mid: [175, 31, 115], highlight: [223, 64, 145] },
 	};
 
-	type Point = [number, number];
 	type Viewport = { width: number; height: number; origin: Point; planeSize: number };
-	type FractalView = {
-		family: 'quadratic' | 'cubic';
-		seed: Point;
-		morph: number;
-		angle: number;
-		focus: Point;
-	};
-
-	// Each numbered fallback matches the preset's first frame, with light on the left and dark on the right.
-	const presets: FractalView[] = [
-		{ family: 'quadratic', seed: [-0.77, -0.105], morph: 0.005, angle: 0.25, focus: [0.44, 0.18] },
-		{ family: 'quadratic', seed: [0.285, 0.01], morph: 0.003, angle: -0.36, focus: [0.22, 0.32] },
-		{ family: 'quadratic', seed: [-0.70176, -0.3842], morph: 0.004, angle: 0.49, focus: [0.52, 0.20] },
-		{ family: 'quadratic', seed: [-0.835, -0.2321], morph: 0.004, angle: 0.30, focus: [0.49, 0.12] },
-		{ family: 'quadratic', seed: [-0.8, 0.156], morph: 0.004, angle: -0.57, focus: [0.48, -0.20] },
-		{ family: 'quadratic', seed: [-0.74543, 0.11301], morph: 0.002, angle: 0.12, focus: [0.45, -0.24] },
-		{ family: 'quadratic', seed: [-0.4, 0.6], morph: 0.006, angle: 0.65, focus: [0.34, 0.25] },
-		{ family: 'quadratic', seed: [0.355, 0.355], morph: 0.025, angle: -0.28, focus: [0.20, 0.38] },
-		{ family: 'cubic', seed: [0.4397, 0.02307], morph: 0.004, angle: -0.10, focus: [0.32, 0.17] },
-		{ family: 'cubic', seed: [0.49974, 0.08127], morph: 0.004, angle: 0.48, focus: [0.33, -0.25] },
-		{ family: 'cubic', seed: [0.547, 0.29], morph: 0.005, angle: -0.32, focus: [0.37, 0.19] },
-		{ family: 'cubic', seed: [0.51, 0.46], morph: 0.005, angle: 0.34, focus: [0.30, -0.34] },
-		{ family: 'cubic', seed: [0.38, 0.65], morph: 0.005, angle: -0.56, focus: [0.21, 0.36] },
-		{ family: 'cubic', seed: [0.18, 0.752], morph: 0.004, angle: 0.73, focus: [0.44, 0.13] },
-		{ family: 'cubic', seed: [0.07462, 0.77536], morph: 0.004, angle: 0.54, focus: [0.18, -0.36] },
-		{ family: 'cubic', seed: [0.16945, 0.82496], morph: 0.003, angle: -0.23, focus: [0.34, -0.15] },
-	];
 
 	const qualityLevels = [
 		{ scale: 1, samples: 4 },
@@ -375,7 +354,7 @@
 
 		const draw = (viewport: Viewport, progress: number, phase: number, x: number, y: number, quality: (typeof qualityLevels)[number]) => {
 			const { width, height, origin, planeSize: span } = viewport;
-			const density = Math.min(Math.max(window.devicePixelRatio || 1, 1.25), 2, 1216 / Math.max(width, height)) * quality.scale;
+			const density = renderDensity(width, height, window.devicePixelRatio || 1) * quality.scale;
 			const bufferWidth = Math.max(1, Math.round(width * density));
 			const bufferHeight = Math.max(1, Math.round(height * density));
 
@@ -416,30 +395,27 @@
 	}
 
 	function mountJuliaSet(element: HTMLElement) {
-		let variant = Math.floor(Math.random() * presets.length);
-		try {
-			if (sessionStorage.getItem('fractal-variant') === String(variant)) {
-				variant = (variant + 1 + Math.floor(Math.random() * (presets.length - 1))) % presets.length;
-			}
-			sessionStorage.setItem('fractal-variant', String(variant));
-		} catch {
-			// Preset selection still works when browser storage is unavailable.
+		const canvas = element.querySelector('canvas');
+		const poster = element.querySelector<HTMLElement>('.julia-fallback');
+		if (!poster) return;
+		const image = poster.querySelector('img') ?? new Image();
+		if (!image.parentElement) {
+			image.alt = '';
+			image.fetchPriority = 'high';
+			image.decoding = 'async';
+			poster.append(image);
 		}
+		const variant = Number(image.dataset.variant ?? 0);
 		const preset = presets[variant];
 		const variation = {
 			seed: [(Math.random() - 0.5) * preset.morph, (Math.random() - 0.5) * preset.morph] as Point,
 			angle: (Math.random() - 0.5) * 0.18,
 		};
-		const fallbackUrl = `/assets/julia-fallbacks/${variant + 1}.webp?v=2`;
-		element.style.setProperty('--fallback-image', `url('${fallbackUrl}')`);
-
-		const canvas = element.querySelector('canvas');
-		const poster = element.querySelector<HTMLElement>('.julia-fallback');
-		if (!canvas || !poster || !('IntersectionObserver' in window) || !('ResizeObserver' in window)) return;
-
 		const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 		const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
 		const root = document.documentElement;
+		let posterWidth = Number(image.dataset.size ?? 1280);
+		let posterUrl = '';
 		let renderer: ReturnType<typeof createRenderer> = null;
 		let fallbackReady = false;
 		let unavailable = false;
@@ -455,9 +431,37 @@
 		let targetX = 0;
 		let targetY = 0;
 
-		const updatePalette = () => {
+		const theme = () => {
 			const dark = root.dataset.theme ? root.dataset.theme === 'dark' : systemTheme.matches;
-			renderer?.setPalette(dark ? 'dark' : 'light');
+			return dark ? 'dark' : 'light';
+		};
+		const preferredWidth = () => {
+			const pixels = viewport.planeSize * renderDensity(viewport.width, viewport.height, window.devicePixelRatio || 1);
+			return fallbackWidths.find(width => width >= pixels) ?? fallbackWidths[fallbackWidths.length - 1];
+		};
+
+		function showPoster(width = posterWidth) {
+			const url = fallbackUrl(variant, theme(), width);
+			if (posterUrl === url) return;
+			posterUrl = url;
+			posterWidth = width;
+			fallbackReady = false;
+			if (image.getAttribute('src') !== url) image.src = url;
+
+			const allowAnimation = () => {
+				if (posterUrl !== url) return;
+				fallbackReady = true;
+				updatePlayback();
+			};
+			image.decode().then(() => {
+				// Give the browser a paint before WebGL setup can block the main thread.
+				window.requestAnimationFrame(() => window.requestAnimationFrame(allowAnimation));
+			}, allowAnimation);
+		}
+
+		const updateTheme = () => {
+			renderer?.setPalette(theme());
+			if (!element.hasAttribute('data-rendering')) showPoster();
 		};
 
 		function draw(now: number) {
@@ -488,11 +492,14 @@
 			if (!element.hasAttribute('data-rendering')) element.setAttribute('data-rendering', '');
 		}
 
-		const updatePlayback = () => {
+		function updatePlayback() {
 			const useFallback = reducedMotion.matches || unavailable;
 
-			if (useFallback) element.removeAttribute('data-rendering');
-			if (useFallback || !fallbackReady || !intersecting || document.hidden || viewport.width < 1 || viewport.height < 1) {
+			if (useFallback && element.hasAttribute('data-rendering')) {
+				element.removeAttribute('data-rendering');
+				showPoster(preferredWidth());
+			}
+			if (!canvas || useFallback || !fallbackReady || !intersecting || document.hidden || viewport.width < 1 || viewport.height < 1) {
 				window.cancelAnimationFrame(frame);
 				frame = 0;
 				lastDraw = null;
@@ -509,25 +516,19 @@
 					unavailable = true;
 					return;
 				}
-				updatePalette();
+				renderer.setPalette(theme());
 			}
 
 			if (!frame) frame = window.requestAnimationFrame(draw);
-		};
+		}
 
-		const allowAnimation = () => {
-			fallbackReady = true;
-			updatePlayback();
-		};
-		const fallback = new Image();
-		fallback.fetchPriority = 'high';
-		fallback.src = fallbackUrl;
-		fallback.decode().then(() => {
-			// Give the browser a paint before WebGL setup can block the main thread.
-			window.requestAnimationFrame(() => window.requestAnimationFrame(allowAnimation));
-		}, allowAnimation);
+		showPoster();
+		systemTheme.addEventListener('change', updateTheme);
+		new MutationObserver(updateTheme).observe(root, { attributeFilter: ['data-theme'] });
+		if (!canvas || !('IntersectionObserver' in window) || !('ResizeObserver' in window)) return;
 
 		const resize = new ResizeObserver(() => {
+			const isResize = viewport.width > 0;
 			const bounds = element.getBoundingClientRect();
 			const plane = poster.getBoundingClientRect();
 			// Use the still's camera for the full-width canvas. WebGL measures y from the bottom.
@@ -537,6 +538,10 @@
 				origin: [plane.left - bounds.left + plane.width / 2, bounds.bottom - plane.top - plane.height / 2],
 				planeSize: plane.width,
 			};
+			if (isResize && fallbackReady && !element.hasAttribute('data-rendering')) {
+				const width = preferredWidth();
+				if (width > posterWidth) showPoster(width);
+			}
 			updatePlayback();
 		});
 		resize.observe(element);
@@ -549,10 +554,6 @@
 
 		document.addEventListener('visibilitychange', updatePlayback);
 		reducedMotion.addEventListener('change', updatePlayback);
-		systemTheme.addEventListener('change', updatePalette);
-
-		new MutationObserver(updatePalette).observe(root, { attributeFilter: ['data-theme'] });
-
 		canvas.addEventListener('webglcontextlost', (event) => {
 			event.preventDefault();
 			renderer = null;
