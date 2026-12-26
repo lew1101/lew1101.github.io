@@ -13,5 +13,5 @@
 
 @theme {
     --font-sans: InterVariable, Inter, system-ui, sans-serif;
-    --font-wordmark: Poppins, var(--font-sans);
+    --font-wordmark: "IBM Plex Mono", ui-monospace, monospace;
 }

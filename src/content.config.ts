@@ -9,6 +9,7 @@ const entrySchema = ({ image }: SchemaContext) => z.object({
 	imageAlt: z.string().default(''),
 	description: z.string().optional(),
 	tags: z.array(z.string()).default([]),
+	featured: z.boolean().default(false),
 });
 
 const projects = defineCollection({

@@ -5,13 +5,28 @@
 
 <style>
 	.julia-set {
-		position: relative;
-		width: min(calc(100% + 9rem), 51vw, 38rem);
-		aspect-ratio: 1;
-		justify-self: center;
+		--plane-size: max(94vw, 108svh);
+		--origin-x: 74%;
+		--origin-y: 50%;
+		--copy-fade-reduction: 0%;
+		--horizontal-fade: linear-gradient(
+			to right, transparent,
+			color-mix(in srgb, black var(--copy-fade-reduction), #0001) 16%,
+			color-mix(in srgb, black var(--copy-fade-reduction), #0002) 34%,
+			color-mix(in srgb, black var(--copy-fade-reduction), #0003) 46%,
+			color-mix(in srgb, black var(--copy-fade-reduction), rgb(0 0 0 / 28.89%)) 50%,
+			#0007 58%, #000c 73%, #000 94%
+		);
+		--vertical-fade: linear-gradient(to bottom, #000 76%, #000d 88%, #0007 95%, transparent);
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		overflow: clip;
+		pointer-events: none;
+		mask-image: var(--horizontal-fade), var(--vertical-fade);
+		mask-composite: intersect;
 	}
 
-	.julia-fallback,
 	canvas {
 		position: absolute;
 		inset: 0;
@@ -20,7 +35,17 @@
 	}
 
 	.julia-fallback {
+		position: absolute;
+		top: var(--origin-y);
+		left: var(--origin-x);
+		width: var(--plane-size);
+		aspect-ratio: 1;
+		translate: -50% -50%;
 		background: var(--fallback-image, none) var(--fallback-x, 0%) center / 200% 100% no-repeat;
+	}
+
+	:global(html[data-theme='dark']) .julia-set {
+		--copy-fade-reduction: 20%;
 	}
 
 	:global(html[data-theme='dark']) .julia-fallback {
@@ -28,6 +53,10 @@
 	}
 
 	@media (prefers-color-scheme: dark) {
+		:global(html:not([data-theme])) .julia-set {
+			--copy-fade-reduction: 20%;
+		}
+
 		:global(html:not([data-theme])) .julia-fallback {
 			--fallback-x: 100%;
 		}
@@ -35,7 +64,7 @@
 
 	@media (scripting: none) {
 		.julia-fallback {
-			--fallback-image: url('/assets/julia-fallbacks/1.webp');
+			--fallback-image: url('/assets/julia-fallbacks/1.webp?v=2');
 		}
 	}
 
@@ -50,7 +79,16 @@
 
 	@media (width < 48rem) {
 		.julia-set {
-			width: min(100vw, 28rem);
+			--plane-size: max(142vw, 104svh);
+			--origin-x: 84%;
+			--origin-y: 53%;
+			--horizontal-fade: linear-gradient(to right, transparent, #0001 12%, #0004 31%, #0009 54%, #000e 80%, #000);
+			--vertical-fade: linear-gradient(
+				to bottom, #0003 13%,
+				color-mix(in srgb, black var(--copy-fade-reduction), #0003) 16% 44%,
+				color-mix(in srgb, black var(--copy-fade-reduction), #0005) 54%,
+				#000b 63%, #000 70% 81%, #000a 92%, transparent
+			);
 		}
 	}
 </style>
@@ -79,7 +117,8 @@
 	const float logDegree = 1.0;
 	#endif
 
-		uniform vec2 u_resolution;
+		uniform vec2 u_viewOrigin;
+		uniform vec2 u_planeSize;
 		uniform vec2 u_seed;
 		uniform vec2 u_center;
 		uniform vec2 u_pointer;
@@ -175,20 +214,7 @@
 		}
 
 		void main() {
-			float side = min(u_resolution.x, u_resolution.y);
-			vec2 uv = (2.0 * gl_FragCoord.xy - u_resolution) / side;
-			float fade = 1.0 - smoothstep(0.54, 0.99, length(uv));
-			if (u_lightTheme) {
-				// Shift the fade right and ease it out before the canvas edge.
-				vec2 ellipse = (uv - vec2(0.12, 0.0)) / vec2(1.10, 0.96);
-				float ovalFade = 1.0 - smoothstep(0.63, 1.01, length(ellipse));
-				float rightFade = smoothstep(0.72, 0.995, uv.x);
-				fade = ovalFade * (1.0 - rightFade * rightFade);
-			}
-			if (fade <= 0.0) {
-				gl_FragColor = vec4(0.0);
-				return;
-			}
+			vec2 uv = 2.0 * (gl_FragCoord.xy - u_viewOrigin) / u_planeSize;
 
 			float angle = u_angle + 0.065 * u_pointer.x;
 			float sine = sin(angle);
@@ -196,7 +222,7 @@
 			mat2 rotation = mat2(cosine, sine, -sine, cosine);
 			vec2 z = u_center + (rotation * (uv * 1.56) + 0.032 * u_pointer) / u_zoom;
 			float direction = clamp(0.52 + dot(uv, vec2(0.49, 0.37)), 0.0, 1.0);
-			float pixelSize = 3.12 / (u_zoom * side);
+			float pixelSize = 3.12 / (u_zoom * u_planeSize.x);
 			bool refine;
 			#ifdef JULIA_MULTISAMPLING
 			vec4 color = sampleJulia(z, direction, pixelSize, u_samples > 1, refine);
@@ -219,7 +245,7 @@
 			vec4 color = sampleJulia(z, direction, pixelSize, false, refine);
 			#endif
 
-			gl_FragColor = vec4(color.rgb / max(color.a, 0.0001), color.a * fade);
+			gl_FragColor = vec4(color.rgb / max(color.a, 0.0001), color.a);
 		}
 	`;
 
@@ -229,6 +255,7 @@
 	};
 
 	type Point = [number, number];
+	type Viewport = { width: number; height: number; origin: Point; planeSize: number };
 	type FractalView = {
 		family: 'quadratic' | 'cubic';
 		seed: Point;
@@ -246,7 +273,7 @@
 		{ family: 'quadratic', seed: [-0.8, 0.156], morph: 0.004, angle: -0.57, focus: [0.48, -0.20] },
 		{ family: 'quadratic', seed: [-0.74543, 0.11301], morph: 0.002, angle: 0.12, focus: [0.45, -0.24] },
 		{ family: 'quadratic', seed: [-0.4, 0.6], morph: 0.006, angle: 0.65, focus: [0.34, 0.25] },
-		{ family: 'quadratic', seed: [-0.12256, 0.74486], morph: 0.006, angle: -0.21, focus: [0.23, 0.48] },
+		{ family: 'quadratic', seed: [0.355, 0.355], morph: 0.025, angle: -0.28, focus: [0.20, 0.38] },
 		{ family: 'cubic', seed: [0.4397, 0.02307], morph: 0.004, angle: -0.10, focus: [0.32, 0.17] },
 		{ family: 'cubic', seed: [0.49974, 0.08127], morph: 0.004, angle: 0.48, focus: [0.33, -0.25] },
 		{ family: 'cubic', seed: [0.547, 0.29], morph: 0.005, angle: -0.32, focus: [0.37, 0.19] },
@@ -323,7 +350,8 @@
 		gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
 		gl.viewport(0, 0, canvas.width, canvas.height);
 
-		const resolution = gl.getUniformLocation(program, 'u_resolution');
+		const viewOrigin = gl.getUniformLocation(program, 'u_viewOrigin');
+		const planeSize = gl.getUniformLocation(program, 'u_planeSize');
 		const pointer = gl.getUniformLocation(program, 'u_pointer');
 		const center = gl.getUniformLocation(program, 'u_center');
 		const zoom = gl.getUniformLocation(program, 'u_zoom');
@@ -345,7 +373,8 @@
 			gl.uniform1i(lightTheme, theme === 'light' ? 1 : 0);
 		};
 
-		const draw = (width: number, height: number, progress: number, phase: number, x: number, y: number, quality: (typeof qualityLevels)[number]) => {
+		const draw = (viewport: Viewport, progress: number, phase: number, x: number, y: number, quality: (typeof qualityLevels)[number]) => {
+			const { width, height, origin, planeSize: span } = viewport;
 			const density = Math.min(Math.max(window.devicePixelRatio || 1, 1.25), 2, 1216 / Math.max(width, height)) * quality.scale;
 			const bufferWidth = Math.max(1, Math.round(width * density));
 			const bufferHeight = Math.max(1, Math.round(height * density));
@@ -356,7 +385,10 @@
 				gl.viewport(0, 0, bufferWidth, bufferHeight);
 			}
 
-			gl.uniform2f(resolution, bufferWidth, bufferHeight);
+			const scaleX = bufferWidth / width;
+			const scaleY = bufferHeight / height;
+			gl.uniform2f(viewOrigin, origin[0] * scaleX, origin[1] * scaleY);
+			gl.uniform2f(planeSize, span * scaleX, span * scaleY);
 			gl.uniform2f(pointer, x, y);
 
 			const magnification = 2.8 ** progress;
@@ -398,11 +430,12 @@
 			seed: [(Math.random() - 0.5) * preset.morph, (Math.random() - 0.5) * preset.morph] as Point,
 			angle: (Math.random() - 0.5) * 0.18,
 		};
-		const fallbackUrl = `/assets/julia-fallbacks/${variant + 1}.webp`;
+		const fallbackUrl = `/assets/julia-fallbacks/${variant + 1}.webp?v=2`;
 		element.style.setProperty('--fallback-image', `url('${fallbackUrl}')`);
 
 		const canvas = element.querySelector('canvas');
-		if (!canvas || !('IntersectionObserver' in window) || !('ResizeObserver' in window)) return;
+		const poster = element.querySelector<HTMLElement>('.julia-fallback');
+		if (!canvas || !poster || !('IntersectionObserver' in window) || !('ResizeObserver' in window)) return;
 
 		const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 		const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -411,8 +444,7 @@
 		let fallbackReady = false;
 		let unavailable = false;
 		let intersecting = false;
-		let width = 0;
-		let height = 0;
+		let viewport: Viewport = { width: 0, height: 0, origin: [0, 0], planeSize: 0 };
 		let frame = 0;
 		let lastDraw: number | null = null;
 		let slowDraws = 0;
@@ -444,7 +476,7 @@
 				}
 			}
 			const delta = Math.min(elapsed / 1000, 0.1);
-			seconds += delta;
+			seconds += delta * 0.4;
 
 			const phase = (seconds * 2 * Math.PI) / 56;
 			const progress = (1 - Math.cos(phase)) * 0.5;
@@ -452,7 +484,7 @@
 			const ease = 1 - Math.exp(-4 * delta);
 			x += (targetX - x) * ease;
 			y += (targetY - y) * ease;
-			renderer?.draw(width, height, progress, phase, x, y, qualityLevels[qualityLevel]);
+			renderer?.draw(viewport, progress, phase, x, y, qualityLevels[qualityLevel]);
 			if (!element.hasAttribute('data-rendering')) element.setAttribute('data-rendering', '');
 		}
 
@@ -460,7 +492,7 @@
 			const useFallback = reducedMotion.matches || unavailable;
 
 			if (useFallback) element.removeAttribute('data-rendering');
-			if (useFallback || !fallbackReady || !intersecting || document.hidden || width < 1 || height < 1) {
+			if (useFallback || !fallbackReady || !intersecting || document.hidden || viewport.width < 1 || viewport.height < 1) {
 				window.cancelAnimationFrame(frame);
 				frame = 0;
 				lastDraw = null;
@@ -495,10 +527,20 @@
 			window.requestAnimationFrame(() => window.requestAnimationFrame(allowAnimation));
 		}, allowAnimation);
 
-		new ResizeObserver(([entry]) => {
-			({ width, height } = entry.contentRect);
+		const resize = new ResizeObserver(() => {
+			const bounds = element.getBoundingClientRect();
+			const plane = poster.getBoundingClientRect();
+			// Use the still's camera for the full-width canvas. WebGL measures y from the bottom.
+			viewport = {
+				width: bounds.width,
+				height: bounds.height,
+				origin: [plane.left - bounds.left + plane.width / 2, bounds.bottom - plane.top - plane.height / 2],
+				planeSize: plane.width,
+			};
 			updatePlayback();
-		}).observe(element);
+		});
+		resize.observe(element);
+		resize.observe(poster);
 
 		new IntersectionObserver(([entry]) => {
 			intersecting = entry.isIntersecting;
@@ -523,14 +565,15 @@
 			updatePlayback();
 		});
 
-		element.addEventListener('pointermove', (event) => {
+		const pointerArea = element.parentElement ?? element;
+		pointerArea.addEventListener('pointermove', (event) => {
 			if (event.pointerType !== 'mouse') return;
 			const bounds = element.getBoundingClientRect();
 			targetX = (2 * (event.clientX - bounds.left)) / bounds.width - 1;
 			targetY = 1 - (2 * (event.clientY - bounds.top)) / bounds.height;
 		});
         
-		element.addEventListener('pointerleave', () => {
+		pointerArea.addEventListener('pointerleave', () => {
 			targetX = 0;
 			targetY = 0;
 		});

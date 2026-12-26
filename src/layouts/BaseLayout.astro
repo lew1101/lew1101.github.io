@@ -4,9 +4,10 @@ import '../styles/global.css';
 interface Props {
 	title?: string;
 	fillViewport?: boolean;
+	landing?: boolean;
 }
 
-const { title, fillViewport = false } = Astro.props;
+const { title, fillViewport = false, landing = false } = Astro.props;
 const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/';
 const navigation = [
 	{ href: '/', label: 'Home' },
@@ -26,8 +27,12 @@ const navigation = [
 		<meta name="generator" content={Astro.generator} />
 		<link rel="preconnect" href="https://rsms.me" />
 		<link rel="stylesheet" href="https://rsms.me/inter/inter.css" />
-		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@1,900&display=swap" />
+		{landing && (
+			<>
+				<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+				<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&display=swap" />
+			</>
+		)}
 		<title>{title ? `${title} | Kenneth Lew` : 'Kenneth Lew'}</title>
 		<script is:inline>
 			try {
@@ -41,11 +46,11 @@ const navigation = [
 		</script>
 	</head>
 	<body class:list={['flex flex-col bg-base-100 text-base-content', fillViewport ? 'h-dvh' : 'min-h-screen']}>
-		<header class="shrink-0 border-b border-base-300">
+		<header class:list={['shrink-0', landing ? 'landing-header fixed inset-x-0 top-0 z-10' : 'border-b border-base-300']}>
 			<div class="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-3 py-3 min-[448px]:px-4 sm:gap-x-4 sm:px-8 sm:py-4">
 				<nav class="flex flex-wrap items-center gap-x-1 text-xs min-[448px]:gap-x-2 min-[448px]:text-sm sm:gap-x-8" aria-label="Main navigation">
 					{navigation.map(({ href, label }) => (
-						<a class="nav-link py-2 font-black" href={href} aria-current={currentPath === href ? 'page' : undefined}>
+						<a class="nav-link py-2 font-medium" href={href} aria-current={currentPath === href ? 'page' : undefined}>
 							{label}
 						</a>
 					))}
@@ -64,19 +69,24 @@ const navigation = [
 							</svg>
 						</a>
 					</nav>
-					<button id="theme-toggle" class="btn btn-circle btn-ghost btn-sm sm:btn-md" type="button" aria-label="Dark mode" aria-pressed="false">
-						<svg class="moon-icon size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-							<path d="M20.9 13.35A9 9 0 0 1 10.65 3.1 9 9 0 1 0 20.9 13.35Z" />
-						</svg>
-						<svg class="sun-icon size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
-							<circle cx="12" cy="12" r="4" />
-							<path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42" />
-						</svg>
+					<button id="theme-toggle" class="group grid size-8 cursor-pointer place-items-center rounded-full hover:bg-base-content/8 focus-visible:outline-2 focus-visible:outline-offset-2 motion-safe:transition-colors sm:size-10" type="button" aria-label="Dark mode" aria-pressed="false">
+						<span class="motion-safe:transition-transform motion-safe:group-hover:scale-110 motion-safe:group-active:scale-95" aria-hidden="true">
+							<svg class="moon-icon size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M20.9 13.35A9 9 0 0 1 10.65 3.1 9 9 0 1 0 20.9 13.35Z" />
+							</svg>
+							<svg class="sun-icon size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+								<circle cx="12" cy="12" r="4" />
+								<path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42" />
+							</svg>
+						</span>
 					</button>
 				</div>
 			</div>
 		</header>
-		<main class={fillViewport ? 'flex min-h-0 flex-1 flex-col' : 'mx-auto w-full max-w-5xl flex-1 px-5 py-8 sm:px-8'}>
+		<main class:list={[
+			fillViewport ? 'flex min-h-0 flex-1 flex-col' : 'w-full flex-1',
+			!fillViewport && !landing && 'mx-auto max-w-5xl px-5 py-8 sm:px-8',
+		]}>
 			<slot />
 		</main>
 		<footer class="shrink-0 border-t border-base-300">
@@ -88,6 +98,53 @@ const navigation = [
 </html>
 
 <style>
+	.landing-header {
+		--fade-extension: 3.25rem;
+		isolation: isolate;
+	}
+
+	.landing-header::before,
+	.landing-header::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		pointer-events: none;
+	}
+
+	.landing-header::before {
+		bottom: calc(-1 * var(--fade-extension));
+		background: linear-gradient(
+			to bottom,
+			color-mix(in srgb, var(--color-base-100) 92%, transparent),
+			color-mix(in srgb, var(--color-base-100) 76%, transparent) calc(100% - var(--fade-extension)),
+			color-mix(in srgb, var(--color-base-100) 30%, transparent) calc(100% - 1.5rem),
+			transparent
+		);
+	}
+
+	.landing-header::after {
+		border-bottom: 1px solid color-mix(in srgb, var(--color-base-content) 12%, transparent);
+		background: color-mix(in srgb, var(--color-base-100) 82%, transparent);
+		backdrop-filter: blur(10px);
+		opacity: 0;
+	}
+
+	.landing-header[data-past-hero]::before {
+		opacity: 0;
+	}
+
+	.landing-header[data-past-hero]::after {
+		opacity: 1;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.landing-header::before,
+		.landing-header::after {
+			transition: opacity 220ms ease;
+		}
+	}
+
 	.nav-link:hover,
 	.nav-link:focus-visible,
 	.nav-link[aria-current='page'] {
@@ -117,6 +174,25 @@ const navigation = [
 
 <script>
 	const root = document.documentElement;
+	const landingHeader = document.querySelector<HTMLElement>('.landing-header');
+	const hero = document.getElementById('home-hero');
+
+	if (landingHeader && hero) {
+		let headerHeight = landingHeader.offsetHeight;
+		const syncHeader = () => {
+			landingHeader.toggleAttribute('data-past-hero', hero.getBoundingClientRect().bottom <= headerHeight + 1);
+		};
+		const measureHeader = () => {
+			headerHeight = landingHeader.offsetHeight;
+			root.style.setProperty('--landing-header-height', `${headerHeight}px`);
+			syncHeader();
+		};
+
+		measureHeader();
+		new ResizeObserver(measureHeader).observe(landingHeader);
+		window.addEventListener('scroll', syncHeader, { passive: true });
+	}
+
 	const themeToggle = document.querySelector<HTMLButtonElement>('#theme-toggle');
 	const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
 
