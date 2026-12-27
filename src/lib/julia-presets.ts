@@ -29,12 +29,13 @@ export const presets: FractalView[] = [
 ];
 
 export const fallbackWidths = [864, 1280, 1728];
+export const fallbackVersion = 2;
 export const renderLimits = { minDensity: 1.25, maxDensity: 2, maxSide: 1216 };
 
-export function renderDensity(width: number, height: number, pixelRatio: number) {
-	return Math.min(Math.max(pixelRatio, renderLimits.minDensity), renderLimits.maxDensity, renderLimits.maxSide / Math.max(width, height));
+export function renderDensity(width: number, height: number, pixelRatio: number, maxSide = renderLimits.maxSide) {
+	return Math.min(Math.max(pixelRatio, renderLimits.minDensity), renderLimits.maxDensity, maxSide / Math.max(width, height));
 }
 
 export function fallbackUrl(variant: number, theme: Theme, width: number) {
-	return `/assets/julia-fallbacks/${variant + 1}/${theme}-${width}.webp`;
+	return `/assets/julia-fallbacks/${variant + 1}/${theme}-${width}.webp?v=${fallbackVersion}`;
 }

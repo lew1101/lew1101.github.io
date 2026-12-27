@@ -1,10 +1,10 @@
 ---
-import { fallbackWidths, presets, renderLimits } from './julia-presets';
+import { fallbackVersion, fallbackWidths, presets, renderLimits } from '../lib/julia-presets';
 
 const presetCount = presets.length;
 ---
 
-<script define:vars={{ fallbackWidths, presetCount, renderLimits }}>
+<script define:vars={{ fallbackVersion, fallbackWidths, presetCount, renderLimits }}>
 	let variant = Math.floor(Math.random() * presetCount);
 	try {
 		if (sessionStorage.getItem('fractal-variant') === String(variant)) {
@@ -30,7 +30,7 @@ const presetCount = presets.length;
 	image.fetchPriority = 'high';
 	image.dataset.variant = String(variant);
 	image.dataset.size = String(size);
-	image.src = `/assets/julia-fallbacks/${variant + 1}/${dark ? 'dark' : 'light'}-${size}.webp`;
+	image.src = `/assets/julia-fallbacks/${variant + 1}/${dark ? 'dark' : 'light'}-${size}.webp?v=${fallbackVersion}`;
 
 	// Attach the already-requested image as soon as the hero is parsed.
 	const observer = new MutationObserver(() => {
@@ -39,6 +39,6 @@ const presetCount = presets.length;
 		poster.append(image);
 		observer.disconnect();
 	});
-    
+
 	observer.observe(root, { childList: true, subtree: true });
 </script>
