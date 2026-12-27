@@ -67,7 +67,7 @@ import BaseHead from '../../components/BaseHead.astro';
 				fitToWidth();
 				window.addEventListener('resize', fitToWidth);
 			});
-			eventBus.on('pagerendered', ({ error }) => {
+				eventBus.on('pagerendered', ({ error }: { error: unknown }) => {
 				if (error) {
 					container.hidden = true;
 					message.textContent = 'The preview couldn\'t load. ';

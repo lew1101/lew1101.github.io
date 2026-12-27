@@ -9,6 +9,7 @@ const [projects, notes] = await Promise.all([
 	getCollection('projects', ({ data }) => data.featured),
 	getCollection('notes', ({ data }) => data.featured),
 ]);
+
 const highlights = [...projects, ...notes]
 	.sort((left, right) => left.data.title.localeCompare(right.data.title))
 	.slice(0, 3);
