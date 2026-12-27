@@ -134,9 +134,9 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
         renderDensity,
         type FractalParameters,
         type FractalView,
-        type Point,
     } from "../lib/julia-presets";
     import { createJuliaQuality, maximumResolutionScale } from "../lib/julia-quality";
+    import { planPresetTransition, type JuliaViewport } from "../lib/julia-transition";
 
     const baseIterations = 88;
     const maxIterations = 144;
@@ -144,6 +144,7 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
     const automaticPresetInterval = 30_000;
     const returnTransitionSeconds = 10;
     const automaticTransitionSeconds = 18;
+    const animationSpeed = 0.4;
 
     const vertexSource = /* glsl */ `
 		attribute vec2 a_position;
@@ -297,13 +298,6 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
         },
     };
 
-    type Viewport = {
-        width: number;
-        height: number;
-        origin: Point;
-        planeSize: number;
-    };
-
     async function createProgram(gl: WebGLRenderingContext, fragment: string, signal: AbortSignal) {
         const program = gl.createProgram();
         if (!program) return null;
@@ -428,7 +422,7 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
         };
 
         const draw = (
-            viewport: Viewport,
+            viewport: JuliaViewport,
             parameters: FractalParameters,
             progress: number,
             phase: number,
@@ -511,6 +505,7 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
             to: FractalParameters;
             elapsed: number;
             duration: number;
+            amountAt: (progress: number) => number;
         } | null = null;
         let visibleTimeSinceChange = 0;
         let hiddenAt = document.hidden ? Date.now() : null;
@@ -524,7 +519,7 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
         let fallbackReady = false;
         let unavailable = false;
         let intersecting = false;
-        let viewport: Viewport = {
+        let viewport: JuliaViewport = {
             width: 0,
             height: 0,
             origin: [0, 0],
@@ -588,19 +583,39 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
 
         function changePreset(duration: number) {
             visibleTimeSinceChange = 0;
-            // Keep the current family so the same shader can draw the entire transition.
-            variant = pickNearbyPreset(variant, parameters.seed);
+            if (
+                element.hasAttribute("data-rendering") &&
+                !quality.useFallback &&
+                viewport.planeSize > 0
+            ) {
+                // Estimate the shape at the zoom near the middle of the blend.
+                const midpoint = seconds + (duration / 2) * animationSpeed;
+                const phase = (midpoint * 2 * Math.PI) / 56;
+                const zoomProgress = (1 - Math.cos(phase)) * 0.5;
+                const plan = planPresetTransition(
+                    variant,
+                    parameters,
+                    viewport,
+                    zoomProgress,
+                    duration,
+                );
+                variant = plan.index;
+                transition = {
+                    from: parameters,
+                    to: plan.to,
+                    elapsed: 0,
+                    duration: plan.duration,
+                    amountAt: plan.amountAt,
+                };
+            } else {
+                variant = pickNearbyPreset(variant, parameters.seed);
+                setStillParameters(createFractalParameters(presets[variant]));
+                showPoster();
+            }
             try {
                 sessionStorage.setItem("fractal-variant", String(variant));
             } catch {
                 // The selected preset still applies when browser storage is unavailable.
-            }
-            const next = createFractalParameters(presets[variant]);
-            if (element.hasAttribute("data-rendering") && !quality.useFallback) {
-                transition = { from: parameters, to: next, elapsed: 0, duration };
-            } else {
-                setStillParameters(next);
-                showPoster();
             }
         }
 
@@ -630,7 +645,7 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
             lastDraw = now;
 
             const delta = Math.min(elapsed / 1000, 0.1);
-            seconds += delta * 0.4;
+            seconds += delta * animationSpeed;
             visibleTimeSinceChange += elapsed;
 
             if (transition) {
@@ -645,7 +660,7 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
                     parameters = interpolateFractalParameters(
                         transition.from,
                         transition.to,
-                        eased,
+                        transition.amountAt(eased),
                     );
                 }
             }

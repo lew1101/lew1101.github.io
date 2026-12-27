@@ -37,19 +37,26 @@ const presetCount = presets.length;
 
     const size =
         fallbackWidths.find((candidate) => candidate >= plane * density) ?? fallbackWidths.at(-1);
+    const url = `/assets/julia-fallbacks/${variant + 1}/${dark ? "dark" : "light"}-${size}.webp?v=${fallbackVersion}`;
 
-    const image = new Image();
-    image.alt = "";
-    image.decoding = "async";
-    image.fetchPriority = "high";
-    image.dataset.variant = String(variant);
-    image.dataset.size = String(size);
-    image.src = `/assets/julia-fallbacks/${variant + 1}/${dark ? "dark" : "light"}-${size}.webp?v=${fallbackVersion}`;
+    const preload = document.createElement("link");
+    preload.rel = "preload";
+    preload.as = "image";
+    preload.fetchPriority = "high";
+    preload.href = url;
+    document.head.append(preload);
 
     // Attach the already-requested image as soon as the hero is parsed.
     const observer = new MutationObserver(() => {
         const poster = document.querySelector("[data-julia-set] .julia-fallback");
         if (!poster) return;
+        const image = new Image();
+        image.alt = "";
+        image.decoding = "async";
+        image.fetchPriority = "high";
+        image.dataset.variant = String(variant);
+        image.dataset.size = String(size);
+        image.src = url;
         poster.append(image);
         observer.disconnect();
     });

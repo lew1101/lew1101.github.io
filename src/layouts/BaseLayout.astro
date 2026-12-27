@@ -17,6 +17,14 @@ const { title, description, fillViewport = false, landing = false } = Astro.prop
 <html lang="en">
     <head>
         <BaseHead title={title ? `${title} | Kenneth Lew` : undefined} description={description}>
+            <link
+                rel="preload"
+                href="/fonts/inter-variable-latin-4.1.woff2"
+                as="font"
+                type="font/woff2"
+                crossorigin="anonymous"
+                fetchpriority="low"
+            />
             <script is:inline>
                 try {
                     const theme = localStorage.getItem("theme");

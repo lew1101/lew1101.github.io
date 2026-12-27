@@ -14,6 +14,11 @@ export default defineConfig({
 
     vite: {
         plugins: [tailwindcss()],
+        build: {
+            // The shared site CSS is about 10 KiB compressed. Keep the larger PDF viewer CSS external.
+            assetsInlineLimit: (file, contents) =>
+                file.endsWith(".css") ? contents.length <= 56 * 1024 : undefined,
+        },
     },
 
     markdown: {

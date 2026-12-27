@@ -141,16 +141,21 @@ export function createFractalParameters(preset: FractalView): FractalParameters 
     };
 }
 
-export function pickNearbyPreset(currentIndex: number, seed: Point) {
+export function nearbyPresetIndices(currentIndex: number, seed: Point) {
     const { family } = presets[currentIndex];
     const distance = (preset: FractalView) =>
         Math.hypot(preset.seed[0] - seed[0], preset.seed[1] - seed[1]);
-    const candidates = presets
+    return presets
         .map((preset, index) => ({ preset, index }))
         .filter(({ preset, index }) => index !== currentIndex && preset.family === family)
         .sort((left, right) => distance(left.preset) - distance(right.preset))
-        .slice(0, 3);
-    return candidates[Math.floor(Math.random() * candidates.length)].index;
+        .slice(0, 3)
+        .map(({ index }) => index);
+}
+
+export function pickNearbyPreset(currentIndex: number, seed: Point) {
+    const candidates = nearbyPresetIndices(currentIndex, seed);
+    return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
 export function interpolateFractalParameters(
