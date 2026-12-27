@@ -1,32 +1,38 @@
 ---
-import { getCollection } from 'astro:content';
-import ContentCard from './ContentCard.astro';
-import BaseLayout from '../layouts/BaseLayout.astro';
+import { getCollection } from "astro:content";
+import ContentCard from "./ContentCard.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
 
 interface Props {
-	collection: 'projects' | 'notes';
-	title: string;
+    collection: "projects" | "notes";
+    title: string;
 }
 
 const { collection, title } = Astro.props;
-const entries = (await getCollection(collection)).sort((left, right) => left.id.localeCompare(right.id));
+const entries = (await getCollection(collection)).sort((left, right) =>
+    left.id.localeCompare(right.id),
+);
 ---
 
 <BaseLayout title={title}>
-	<section class="mx-auto max-w-4xl py-2 sm:py-6" aria-labelledby="content-heading">
-		<h1 id="content-heading" class="mb-6 text-4xl font-bold tracking-tight sm:mb-9 sm:text-5xl">
-			{title}
-		</h1>
-		{entries.length > 0 ? (
-			<ul class="grid gap-5 sm:gap-6" role="list">
-				{entries.map((entry, index) => (
-					<li>
-						<ContentCard {...entry.data} href={`/${collection}/${entry.id}`} eager={index === 0} />
-					</li>
-				))}
-			</ul>
-		) : (
-			<p class="text-base-content/70">No {collection} published yet.</p>
-		)}
-	</section>
+    <section class="mx-auto max-w-4xl py-2 sm:py-6" aria-labelledby="content-heading">
+        <h1 id="content-heading" class="mb-6 text-4xl font-bold tracking-tight sm:mb-9 sm:text-5xl">
+            {title}
+        </h1>
+        {entries.length > 0 ? (
+            <ul class="grid gap-5 sm:gap-6" role="list">
+                {entries.map((entry, index) => (
+                    <li>
+                        <ContentCard
+                            {...entry.data}
+                            href={`/${collection}/${entry.id}`}
+                            eager={index === 0}
+                        />
+                    </li>
+                ))}
+            </ul>
+        ) : (
+            <p class="text-base-content/70">No {collection} published yet.</p>
+        )}
+    </section>
 </BaseLayout>

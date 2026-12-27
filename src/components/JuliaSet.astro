@@ -1,118 +1,150 @@
 ---
-import { fallbackUrl, fallbackWidths, type Theme } from '../lib/julia-presets';
+import { fallbackUrl, fallbackWidths, type Theme } from "../lib/julia-presets";
 
-const stillSources = (theme: Theme) => fallbackWidths.map(width => `${fallbackUrl(0, theme, width)} ${width}w`).join(', ');
-const stillSizes = '(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)';
+const stillSources = (theme: Theme) =>
+    fallbackWidths.map((width) => `${fallbackUrl(0, theme, width)} ${width}w`).join(", ");
+const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
 ---
 
 <div class="julia-set" data-julia-set aria-hidden="true">
-	<div class="julia-fallback">
-		<noscript>
-			<picture>
-				<source media="(prefers-color-scheme: dark)" srcset={stillSources('dark')} sizes={stillSizes} />
-				<img src={fallbackUrl(0, 'light', 864)} srcset={stillSources('light')} sizes={stillSizes} alt="" />
-			</picture>
-		</noscript>
-	</div>
-	<canvas></canvas>
+    <div class="julia-fallback">
+        <noscript>
+            <picture>
+                <source
+                    media="(prefers-color-scheme: dark)"
+                    srcset={stillSources("dark")}
+                    sizes={stillSizes}
+                />
+                <img
+                    src={fallbackUrl(0, "light", 864)}
+                    srcset={stillSources("light")}
+                    sizes={stillSizes}
+                    alt=""
+                />
+            </picture>
+        </noscript>
+    </div>
+    <canvas></canvas>
 </div>
 
 <style>
-	.julia-set {
-		--plane-size: max(94vw, 108svh);
-		--origin-x: 74%;
-		--origin-y: 50%;
-		--copy-fade-reduction: 0%;
-		--horizontal-fade: linear-gradient(
-			to right, transparent,
-			color-mix(in srgb, black var(--copy-fade-reduction), #0001) 16%,
-			color-mix(in srgb, black var(--copy-fade-reduction), #0002) 34%,
-			color-mix(in srgb, black var(--copy-fade-reduction), #0003) 46%,
-			color-mix(in srgb, black var(--copy-fade-reduction), rgb(0 0 0 / 28.89%)) 50%,
-			#0007 58%, #000c 73%, #000 94%
-		);
-		--vertical-fade: linear-gradient(to bottom, #000 76%, #000d 88%, #0007 95%, transparent);
-		position: absolute;
-		inset: 0;
-		z-index: -1;
-		overflow: clip;
-		pointer-events: none;
-		mask-image: var(--horizontal-fade), var(--vertical-fade);
-		mask-composite: intersect;
-	}
+    .julia-set {
+        --plane-size: max(94vw, 108svh);
+        --origin-x: 74%;
+        --origin-y: 50%;
+        --copy-fade-reduction: 0%;
+        --horizontal-fade: linear-gradient(
+            to right,
+            transparent,
+            color-mix(in srgb, black var(--copy-fade-reduction), #0001) 16%,
+            color-mix(in srgb, black var(--copy-fade-reduction), #0002) 34%,
+            color-mix(in srgb, black var(--copy-fade-reduction), #0003) 46%,
+            color-mix(in srgb, black var(--copy-fade-reduction), rgb(0 0 0 / 28.89%)) 50%,
+            #0007 58%,
+            #000c 73%,
+            #000 94%
+        );
+        --vertical-fade: linear-gradient(to bottom, #000 76%, #000d 88%, #0007 95%, transparent);
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        overflow: clip;
+        pointer-events: none;
+        mask-image: var(--horizontal-fade), var(--vertical-fade);
+        mask-composite: intersect;
+    }
 
-	canvas {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-	}
+    canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+    }
 
-	.julia-fallback {
-		position: absolute;
-		top: var(--origin-y);
-		left: var(--origin-x);
-		width: var(--plane-size);
-		aspect-ratio: 1;
-		translate: -50% -50%;
-	}
+    .julia-fallback {
+        position: absolute;
+        top: var(--origin-y);
+        left: var(--origin-x);
+        width: var(--plane-size);
+        aspect-ratio: 1;
+        translate: -50% -50%;
+    }
 
-	.julia-fallback :global(img) {
-		display: block;
-		width: 100%;
-		height: 100%;
-	}
+    .julia-fallback :global(img) {
+        display: block;
+        width: 100%;
+        height: 100%;
+    }
 
-	:global(html[data-theme='dark']) .julia-set {
-		--copy-fade-reduction: 20%;
-	}
+    :global(html[data-theme="dark"]) .julia-set {
+        --copy-fade-reduction: 20%;
+    }
 
-	@media (prefers-color-scheme: dark) {
-		:global(html:not([data-theme])) .julia-set {
-			--copy-fade-reduction: 20%;
-		}
-	}
+    @media (prefers-color-scheme: dark) {
+        :global(html:not([data-theme])) .julia-set {
+            --copy-fade-reduction: 20%;
+        }
+    }
 
-	canvas,
-	.julia-set[data-rendering] .julia-fallback {
-		visibility: hidden;
-	}
+    canvas,
+    .julia-set[data-rendering] .julia-fallback {
+        visibility: hidden;
+    }
 
-	.julia-set[data-rendering] canvas {
-		visibility: visible;
-	}
+    .julia-set[data-rendering] canvas {
+        visibility: visible;
+    }
 
-	@media (width < 48rem) {
-		.julia-set {
-			--plane-size: max(142vw, 104svh);
-			--origin-x: 84%;
-			--origin-y: 53%;
-			--horizontal-fade: linear-gradient(to right, transparent, #0001 12%, #0004 31%, #0009 54%, #000e 80%, #000);
-			--vertical-fade: linear-gradient(
-				to bottom, #0003 13%,
-				color-mix(in srgb, black var(--copy-fade-reduction), #0003) 16% 44%,
-				color-mix(in srgb, black var(--copy-fade-reduction), #0005) 54%,
-				#000b 63%, #000 70% 81%, #000a 92%, transparent
-			);
-		}
-	}
+    @media (width < 48rem) {
+        .julia-set {
+            --plane-size: max(142vw, 104svh);
+            --origin-x: 84%;
+            --origin-y: 53%;
+            --horizontal-fade: linear-gradient(
+                to right,
+                transparent,
+                #0001 12%,
+                #0004 31%,
+                #0009 54%,
+                #000e 80%,
+                #000
+            );
+            --vertical-fade: linear-gradient(
+                to bottom,
+                #0003 13%,
+                color-mix(in srgb, black var(--copy-fade-reduction), #0003) 16% 44%,
+                color-mix(in srgb, black var(--copy-fade-reduction), #0005) 54%,
+                #000b 63%,
+                #000 70% 81%,
+                #000a 92%,
+                transparent
+            );
+        }
+    }
 </style>
 
 <script>
-	import { fallbackUrl, fallbackWidths, presets, renderDensity, type FractalView, type Point } from '../lib/julia-presets';
-	import { createJuliaQuality, maximumResolutionScale } from '../lib/julia-quality';
+    import {
+        fallbackUrl,
+        fallbackWidths,
+        presets,
+        renderDensity,
+        type FractalView,
+        type Point,
+    } from "../lib/julia-presets";
+    import { createJuliaQuality, maximumResolutionScale } from "../lib/julia-quality";
 
-	const baseIterations = 88;
-	const maxIterations = 144;
+    const baseIterations = 88;
+    const maxIterations = 144;
 
-	const vertexSource = /* glsl */ `
+    const vertexSource = /* glsl */ `
 		attribute vec2 a_position;
 		void main() {
 			gl_Position = vec4(a_position, 0.0, 1.0);
 		}
 	`;
 
-	const fragmentSource = /* glsl */ `
+    const fragmentSource = /* glsl */ `
 		#ifdef GL_FRAGMENT_PRECISION_HIGH
 		precision highp float;
 		const float derivativeLimit = 1.0e12;
@@ -244,324 +276,403 @@ const stillSizes = '(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)';
 		}
 	`;
 
-	const palettes = {
-		dark: { shadow: [7, 25, 47], mid: [0, 112, 192], highlight: [147, 235, 242] },
-		light: { shadow: [117, 19, 85], mid: [175, 31, 115], highlight: [223, 64, 145] },
-	};
+    const palettes = {
+        dark: {
+            shadow: [7, 25, 47],
+            mid: [0, 112, 192],
+            highlight: [147, 235, 242],
+        },
+        light: {
+            shadow: [117, 19, 85],
+            mid: [175, 31, 115],
+            highlight: [223, 64, 145],
+        },
+    };
 
-	type Viewport = { width: number; height: number; origin: Point; planeSize: number };
+    type Viewport = {
+        width: number;
+        height: number;
+        origin: Point;
+        planeSize: number;
+    };
 
-	function createProgram(gl: WebGLRenderingContext, fragment: string) {
-		const program = gl.createProgram();
-		if (!program) return null;
-		for (const [type, source] of [[gl.VERTEX_SHADER, vertexSource], [gl.FRAGMENT_SHADER, fragment]] as const) {
-			const shader = gl.createShader(type);
-			if (!shader) {
-				gl.deleteProgram(program);
-				return null;
-			}
-			gl.shaderSource(shader, source);
-			gl.compileShader(shader);
-			if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-				gl.deleteShader(shader);
-				gl.deleteProgram(program);
-				return null;
-			}
-			gl.attachShader(program, shader);
-			gl.deleteShader(shader);
-		}
+    function createProgram(gl: WebGLRenderingContext, fragment: string) {
+        const program = gl.createProgram();
+        if (!program) return null;
+        for (const [type, source] of [
+            [gl.VERTEX_SHADER, vertexSource],
+            [gl.FRAGMENT_SHADER, fragment],
+        ] as const) {
+            const shader = gl.createShader(type);
+            if (!shader) {
+                gl.deleteProgram(program);
+                return null;
+            }
+            gl.shaderSource(shader, source);
+            gl.compileShader(shader);
+            if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+                gl.deleteShader(shader);
+                gl.deleteProgram(program);
+                return null;
+            }
+            gl.attachShader(program, shader);
+            gl.deleteShader(shader);
+        }
 
-		gl.linkProgram(program);
-		if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-			gl.deleteProgram(program);
-			return null;
-		}
-		return program;
-	}
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+            gl.deleteProgram(program);
+            return null;
+        }
+        return program;
+    }
 
-	function createRenderer(canvas: HTMLCanvasElement, preset: FractalView, variation: { angle: number; seed: Point }) {
-		const gl = canvas.getContext('webgl', {
-			alpha: true,
-			antialias: false,
-			depth: false,
-			premultipliedAlpha: false,
-			powerPreference: 'low-power',
-		});
-		if (!gl) return null;
+    function createRenderer(
+        canvas: HTMLCanvasElement,
+        preset: FractalView,
+        variation: { angle: number; seed: Point },
+    ) {
+        const gl = canvas.getContext("webgl", {
+            alpha: true,
+            antialias: false,
+            depth: false,
+            premultipliedAlpha: false,
+            powerPreference: "low-power",
+        });
+        if (!gl) return null;
 
-		// Keep animation available on drivers that cannot compile the multisample shader.
-		const cubic = preset.family === 'cubic';
-		const source = cubic ? `#define FRACTAL_CUBIC\n${fragmentSource}` : fragmentSource;
-		const program = createProgram(gl, `#define JULIA_MULTISAMPLING\n${source}`) ?? createProgram(gl, source);
+        // Keep animation available on drivers that cannot compile the multisample shader.
+        const cubic = preset.family === "cubic";
+        const source = cubic ? `#define FRACTAL_CUBIC\n${fragmentSource}` : fragmentSource;
+        const program =
+            createProgram(gl, `#define JULIA_MULTISAMPLING\n${source}`) ??
+            createProgram(gl, source);
 
-		if (!program) return null;
+        if (!program) return null;
 
-		const triangle = gl.createBuffer();
-		if (!triangle) {
-			gl.deleteProgram(program);
-			return null;
-		}
+        const triangle = gl.createBuffer();
+        if (!triangle) {
+            gl.deleteProgram(program);
+            return null;
+        }
 
-		gl.useProgram(program);
-		gl.bindBuffer(gl.ARRAY_BUFFER, triangle);
-		gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        gl.useProgram(program);
+        gl.bindBuffer(gl.ARRAY_BUFFER, triangle);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
 
-		const position = gl.getAttribLocation(program, 'a_position');
-		gl.enableVertexAttribArray(position);
-		gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-		gl.viewport(0, 0, canvas.width, canvas.height);
+        const position = gl.getAttribLocation(program, "a_position");
+        gl.enableVertexAttribArray(position);
+        gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+        gl.viewport(0, 0, canvas.width, canvas.height);
 
-		const viewOrigin = gl.getUniformLocation(program, 'u_viewOrigin');
-		const planeSize = gl.getUniformLocation(program, 'u_planeSize');
-		const pointer = gl.getUniformLocation(program, 'u_pointer');
-		const center = gl.getUniformLocation(program, 'u_center');
-		const zoom = gl.getUniformLocation(program, 'u_zoom');
-		const angle = gl.getUniformLocation(program, 'u_angle');
-		const seed = gl.getUniformLocation(program, 'u_seed');
-		const iterations = gl.getUniformLocation(program, 'u_iterations');
-		const shadow = gl.getUniformLocation(program, 'u_shadow');
-		const mid = gl.getUniformLocation(program, 'u_mid');
-		const highlight = gl.getUniformLocation(program, 'u_highlight');
-		const lightTheme = gl.getUniformLocation(program, 'u_lightTheme');
+        const viewOrigin = gl.getUniformLocation(program, "u_viewOrigin");
+        const planeSize = gl.getUniformLocation(program, "u_planeSize");
+        const pointer = gl.getUniformLocation(program, "u_pointer");
+        const center = gl.getUniformLocation(program, "u_center");
+        const zoom = gl.getUniformLocation(program, "u_zoom");
+        const angle = gl.getUniformLocation(program, "u_angle");
+        const seed = gl.getUniformLocation(program, "u_seed");
+        const iterations = gl.getUniformLocation(program, "u_iterations");
+        const shadow = gl.getUniformLocation(program, "u_shadow");
+        const mid = gl.getUniformLocation(program, "u_mid");
+        const highlight = gl.getUniformLocation(program, "u_highlight");
+        const lightTheme = gl.getUniformLocation(program, "u_lightTheme");
 
-		const setPalette = (theme: keyof typeof palettes) => {
-			const palette = palettes[theme];
+        const setPalette = (theme: keyof typeof palettes) => {
+            const palette = palettes[theme];
 
-			gl.uniform3fv(shadow, palette.shadow.map(channel => channel / 255));
-			gl.uniform3fv(mid, palette.mid.map(channel => channel / 255));
-			gl.uniform3fv(highlight, palette.highlight.map(channel => channel / 255));
-			gl.uniform1i(lightTheme, theme === 'light' ? 1 : 0);
-		};
+            gl.uniform3fv(
+                shadow,
+                palette.shadow.map((channel) => channel / 255),
+            );
+            gl.uniform3fv(
+                mid,
+                palette.mid.map((channel) => channel / 255),
+            );
+            gl.uniform3fv(
+                highlight,
+                palette.highlight.map((channel) => channel / 255),
+            );
+            gl.uniform1i(lightTheme, theme === "light" ? 1 : 0);
+        };
 
-		const draw = (viewport: Viewport, progress: number, phase: number, x: number, y: number, density: number) => {
-			const { width, height, origin, planeSize: span } = viewport;
-			const bufferWidth = Math.max(1, Math.round(width * density));
-			const bufferHeight = Math.max(1, Math.round(height * density));
+        const draw = (
+            viewport: Viewport,
+            progress: number,
+            phase: number,
+            x: number,
+            y: number,
+            density: number,
+        ) => {
+            const { width, height, origin, planeSize: span } = viewport;
+            const bufferWidth = Math.max(1, Math.round(width * density));
+            const bufferHeight = Math.max(1, Math.round(height * density));
 
-			if (canvas.width !== bufferWidth || canvas.height !== bufferHeight) {
-				canvas.width = bufferWidth;
-				canvas.height = bufferHeight;
-				gl.viewport(0, 0, bufferWidth, bufferHeight);
-			}
+            if (canvas.width !== bufferWidth || canvas.height !== bufferHeight) {
+                canvas.width = bufferWidth;
+                canvas.height = bufferHeight;
+                gl.viewport(0, 0, bufferWidth, bufferHeight);
+            }
 
-			const scaleX = bufferWidth / width;
-			const scaleY = bufferHeight / height;
-			gl.uniform2f(viewOrigin, origin[0] * scaleX, origin[1] * scaleY);
-			gl.uniform2f(planeSize, span * scaleX, span * scaleY);
-			gl.uniform2f(pointer, x, y);
+            const scaleX = bufferWidth / width;
+            const scaleY = bufferHeight / height;
+            gl.uniform2f(viewOrigin, origin[0] * scaleX, origin[1] * scaleY);
+            gl.uniform2f(planeSize, span * scaleX, span * scaleY);
+            gl.uniform2f(pointer, x, y);
 
-			const magnification = 2.8 ** progress;
+            const magnification = 2.8 ** progress;
 
-			// Scale the orbit with the viewport so it stays near the selected detail as it zooms.
-			const panX = cubic ? 0.22 * Math.sin(2 * phase) / magnification : 0;
-			const panY = cubic ? 0.16 * Math.sin(3 * phase) / magnification : 0;
-			gl.uniform2f(center, preset.focus[0] * progress + panX, preset.focus[1] * progress + panY);
-			gl.uniform1f(zoom, magnification);
+            // Scale the orbit with the viewport so it stays near the selected detail as it zooms.
+            const panX = cubic ? (0.22 * Math.sin(2 * phase)) / magnification : 0;
+            const panY = cubic ? (0.16 * Math.sin(3 * phase)) / magnification : 0;
+            gl.uniform2f(
+                center,
+                preset.focus[0] * progress + panX,
+                preset.focus[1] * progress + panY,
+            );
+            gl.uniform1f(zoom, magnification);
 
-			const rotation = cubic ? 0.18 * Math.sin(2 * phase) : 0.11 * Math.sin(phase);
-			// Start from the fallback's exact view, then gradually introduce the random offsets.
-			gl.uniform1f(angle, preset.angle + rotation + variation.angle * progress);
-			// The Julia parameter traces a small loop around its starting value.
+            const rotation = cubic ? 0.18 * Math.sin(2 * phase) : 0.11 * Math.sin(phase);
+            // Start from the fallback's exact view, then gradually introduce the random offsets.
+            gl.uniform1f(angle, preset.angle + rotation + variation.angle * progress);
+            // The Julia parameter traces a small loop around its starting value.
 
-			const morphPhase = phase * (56 / 43);
-			gl.uniform2f(seed, preset.seed[0] + preset.morph * Math.sin(morphPhase) + variation.seed[0] * progress,
-				preset.seed[1] + 0.65 * preset.morph * Math.sin(2 * morphPhase) + variation.seed[1] * progress);
-			const zoomDepth = Math.log2(magnification);
-			gl.uniform1i(iterations, Math.min(maxIterations, baseIterations + Math.round(36 * zoomDepth)));
+            const morphPhase = phase * (56 / 43);
+            gl.uniform2f(
+                seed,
+                preset.seed[0] + preset.morph * Math.sin(morphPhase) + variation.seed[0] * progress,
+                preset.seed[1] +
+                    0.65 * preset.morph * Math.sin(2 * morphPhase) +
+                    variation.seed[1] * progress,
+            );
+            const zoomDepth = Math.log2(magnification);
+            gl.uniform1i(
+                iterations,
+                Math.min(maxIterations, baseIterations + Math.round(36 * zoomDepth)),
+            );
 
-			gl.drawArrays(gl.TRIANGLES, 0, 3);
-		};
-		return { setPalette, draw };
-	}
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+        };
+        return { setPalette, draw };
+    }
 
-	function mountJuliaSet(element: HTMLElement) {
-		const canvas = element.querySelector('canvas');
-		const poster = element.querySelector<HTMLElement>('.julia-fallback');
-		if (!poster) return;
-		const image = poster.querySelector('img') ?? new Image();
-		if (!image.parentElement) {
-			image.alt = '';
-			image.fetchPriority = 'high';
-			image.decoding = 'async';
-			poster.append(image);
-		}
-		const variant = Number(image.dataset.variant ?? 0);
-		const preset = presets[variant];
-		const variation = {
-			seed: [(Math.random() - 0.5) * preset.morph, (Math.random() - 0.5) * preset.morph] as Point,
-			angle: (Math.random() - 0.5) * 0.18,
-		};
-		const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-		const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
-		const root = document.documentElement;
-		let posterWidth = Number(image.dataset.size ?? 1280);
-		let posterUrl = '';
-		let renderer: ReturnType<typeof createRenderer> = null;
-		let fallbackReady = false;
-		let unavailable = false;
-		let intersecting = false;
-		let viewport: Viewport = { width: 0, height: 0, origin: [0, 0], planeSize: 0 };
-		const quality = createJuliaQuality();
-		let frame = 0;
-		let nextDraw: number | null = null;
-		let lastDraw: number | null = null;
-		let seconds = 0;
-		let x = 0;
-		let y = 0;
-		let targetX = 0;
-		let targetY = 0;
+    function mountJuliaSet(element: HTMLElement) {
+        const canvas = element.querySelector("canvas");
+        const poster = element.querySelector<HTMLElement>(".julia-fallback");
+        if (!poster) return;
+        const image = poster.querySelector("img") ?? new Image();
+        if (!image.parentElement) {
+            image.alt = "";
+            image.fetchPriority = "high";
+            image.decoding = "async";
+            poster.append(image);
+        }
+        const variant = Number(image.dataset.variant ?? 0);
+        const preset = presets[variant];
+        const variation = {
+            seed: [
+                (Math.random() - 0.5) * preset.morph,
+                (Math.random() - 0.5) * preset.morph,
+            ] as Point,
+            angle: (Math.random() - 0.5) * 0.18,
+        };
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+        const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+        const root = document.documentElement;
+        let posterWidth = Number(image.dataset.size ?? 1280);
+        let posterUrl = "";
+        let renderer: ReturnType<typeof createRenderer> = null;
+        let fallbackReady = false;
+        let unavailable = false;
+        let intersecting = false;
+        let viewport: Viewport = {
+            width: 0,
+            height: 0,
+            origin: [0, 0],
+            planeSize: 0,
+        };
+        const quality = createJuliaQuality();
+        let frame = 0;
+        let nextDraw: number | null = null;
+        let lastDraw: number | null = null;
+        let seconds = 0;
+        let x = 0;
+        let y = 0;
+        let targetX = 0;
+        let targetY = 0;
 
-		const theme = () => {
-			const dark = root.dataset.theme ? root.dataset.theme === 'dark' : systemTheme.matches;
-			return dark ? 'dark' : 'light';
-		};
-		const preferredWidth = () => {
-			const pixels = viewport.planeSize * renderDensity(viewport.width, viewport.height, window.devicePixelRatio || 1);
-			return fallbackWidths.find(width => width >= pixels) ?? fallbackWidths[fallbackWidths.length - 1];
-		};
+        const theme = () => {
+            const dark = root.dataset.theme ? root.dataset.theme === "dark" : systemTheme.matches;
+            return dark ? "dark" : "light";
+        };
+        const preferredWidth = () => {
+            const pixels =
+                viewport.planeSize *
+                renderDensity(viewport.width, viewport.height, window.devicePixelRatio || 1);
+            return (
+                fallbackWidths.find((width) => width >= pixels) ??
+                fallbackWidths[fallbackWidths.length - 1]
+            );
+        };
 
-		function showPoster(width = posterWidth) {
-			const url = fallbackUrl(variant, theme(), width);
-			if (posterUrl === url) return;
-			posterUrl = url;
-			posterWidth = width;
-			fallbackReady = false;
-			if (image.getAttribute('src') !== url) image.src = url;
+        function showPoster(width = posterWidth) {
+            const url = fallbackUrl(variant, theme(), width);
+            if (posterUrl === url) return;
+            posterUrl = url;
+            posterWidth = width;
+            fallbackReady = false;
+            if (image.getAttribute("src") !== url) image.src = url;
 
-			const allowAnimation = () => {
-				if (posterUrl !== url) return;
-				fallbackReady = true;
-				updatePlayback();
-			};
-			image.decode().then(() => {
-				// Give the browser a paint before WebGL setup can block the main thread.
-				window.requestAnimationFrame(() => window.requestAnimationFrame(allowAnimation));
-			}, allowAnimation);
-		}
+            const allowAnimation = () => {
+                if (posterUrl !== url) return;
+                fallbackReady = true;
+                updatePlayback();
+            };
+            image.decode().then(() => {
+                // Give the browser a paint before WebGL setup can block the main thread.
+                window.requestAnimationFrame(() => window.requestAnimationFrame(allowAnimation));
+            }, allowAnimation);
+        }
 
-		const updateTheme = () => {
-			renderer?.setPalette(theme());
-			if (!element.hasAttribute('data-rendering')) showPoster();
-		};
+        const updateTheme = () => {
+            renderer?.setPalette(theme());
+            if (!element.hasAttribute("data-rendering")) showPoster();
+        };
 
-		function draw(now: number) {
-			frame = window.requestAnimationFrame(draw);
+        function draw(now: number) {
+            frame = window.requestAnimationFrame(draw);
 
-			const deadline = nextDraw ?? now;
-			if (now + 0.75 < deadline) return;
-			const elapsed = lastDraw === null ? 0 : now - lastDraw;
-			lastDraw = now;
-			const delta = Math.min(elapsed / 1000, 0.1);
-			seconds += delta * 0.4;
+            const deadline = nextDraw ?? now;
+            if (now + 0.75 < deadline) return;
+            const elapsed = lastDraw === null ? 0 : now - lastDraw;
+            lastDraw = now;
+            const delta = Math.min(elapsed / 1000, 0.1);
+            seconds += delta * 0.4;
 
-			const phase = (seconds * 2 * Math.PI) / 56;
-			const progress = (1 - Math.cos(phase)) * 0.5;
+            const phase = (seconds * 2 * Math.PI) / 56;
+            const progress = (1 - Math.cos(phase)) * 0.5;
 
-			const ease = 1 - Math.exp(-4 * delta);
-			x += (targetX - x) * ease;
-			y += (targetY - y) * ease;
-			const { width, height } = viewport;
-			const pixelRatio = window.devicePixelRatio || 1;
-			const baseDensity = renderDensity(width, height, pixelRatio);
-			const upperScale = maximumResolutionScale(width, height, pixelRatio, baseDensity);
-			const density = baseDensity * Math.min(quality.scale, upperScale);
-			const start = performance.now();
-			renderer?.draw(viewport, progress, phase, x, y, density);
-			quality.recordFrame(now, elapsed, performance.now() - start, upperScale);
-			const interval = quality.frameInterval;
-			nextDraw = (now - deadline > interval ? now : deadline) + interval;
-			if (!element.hasAttribute('data-rendering')) element.setAttribute('data-rendering', '');
-		}
+            const ease = 1 - Math.exp(-4 * delta);
+            x += (targetX - x) * ease;
+            y += (targetY - y) * ease;
+            const { width, height } = viewport;
+            const pixelRatio = window.devicePixelRatio || 1;
+            const baseDensity = renderDensity(width, height, pixelRatio);
+            const upperScale = maximumResolutionScale(width, height, pixelRatio, baseDensity);
+            const density = baseDensity * Math.min(quality.scale, upperScale);
+            const start = performance.now();
+            renderer?.draw(viewport, progress, phase, x, y, density);
+            quality.recordFrame(now, elapsed, performance.now() - start, upperScale);
+            const interval = quality.frameInterval;
+            nextDraw = (now - deadline > interval ? now : deadline) + interval;
+            if (!element.hasAttribute("data-rendering")) element.setAttribute("data-rendering", "");
+        }
 
-		function updatePlayback() {
-			const useFallback = reducedMotion.matches || unavailable;
+        function updatePlayback() {
+            const useFallback = reducedMotion.matches || unavailable;
 
-			if (useFallback && element.hasAttribute('data-rendering')) {
-				element.removeAttribute('data-rendering');
-				showPoster(preferredWidth());
-			}
-			if (!canvas || useFallback || !fallbackReady || !intersecting || document.hidden || viewport.width < 1 || viewport.height < 1) {
-				window.cancelAnimationFrame(frame);
-				frame = 0;
-				nextDraw = null;
-				lastDraw = null;
-				quality.resetTiming();
-				return;
-			}
+            if (useFallback && element.hasAttribute("data-rendering")) {
+                element.removeAttribute("data-rendering");
+                showPoster(preferredWidth());
+            }
+            if (
+                !canvas ||
+                useFallback ||
+                !fallbackReady ||
+                !intersecting ||
+                document.hidden ||
+                viewport.width < 1 ||
+                viewport.height < 1
+            ) {
+                window.cancelAnimationFrame(frame);
+                frame = 0;
+                nextDraw = null;
+                lastDraw = null;
+                quality.resetTiming();
+                return;
+            }
 
-			if (!renderer) {
-				try {
-					renderer = createRenderer(canvas, preset, variation);
-				} catch {
-					renderer = null;
-				}
-				if (!renderer) {
-					unavailable = true;
-					return;
-				}
-				renderer.setPalette(theme());
-			}
+            if (!renderer) {
+                try {
+                    renderer = createRenderer(canvas, preset, variation);
+                } catch {
+                    renderer = null;
+                }
+                if (!renderer) {
+                    unavailable = true;
+                    return;
+                }
+                renderer.setPalette(theme());
+            }
 
-			if (!frame) frame = window.requestAnimationFrame(draw);
-		}
+            if (!frame) frame = window.requestAnimationFrame(draw);
+        }
 
-		showPoster();
-		systemTheme.addEventListener('change', updateTheme);
-		new MutationObserver(updateTheme).observe(root, { attributeFilter: ['data-theme'] });
-		if (!canvas || !('IntersectionObserver' in window) || !('ResizeObserver' in window)) return;
+        showPoster();
+        systemTheme.addEventListener("change", updateTheme);
+        new MutationObserver(updateTheme).observe(root, {
+            attributeFilter: ["data-theme"],
+        });
+        if (!canvas || !("IntersectionObserver" in window) || !("ResizeObserver" in window)) return;
 
-		const resize = new ResizeObserver(() => {
-			const isResize = viewport.width > 0;
-			const bounds = element.getBoundingClientRect();
-			const plane = poster.getBoundingClientRect();
-			// Use the still's camera for the full-width canvas. WebGL measures y from the bottom.
-			viewport = {
-				width: bounds.width,
-				height: bounds.height,
-				origin: [plane.left - bounds.left + plane.width / 2, bounds.bottom - plane.top - plane.height / 2],
-				planeSize: plane.width,
-			};
-			if (isResize && fallbackReady && !element.hasAttribute('data-rendering')) {
-				const width = preferredWidth();
-				if (width > posterWidth) showPoster(width);
-			}
-			updatePlayback();
-		});
-		resize.observe(element);
-		resize.observe(poster);
+        const resize = new ResizeObserver(() => {
+            const isResize = viewport.width > 0;
+            const bounds = element.getBoundingClientRect();
+            const plane = poster.getBoundingClientRect();
+            // Use the still's camera for the full-width canvas. WebGL measures y from the bottom.
+            viewport = {
+                width: bounds.width,
+                height: bounds.height,
+                origin: [
+                    plane.left - bounds.left + plane.width / 2,
+                    bounds.bottom - plane.top - plane.height / 2,
+                ],
+                planeSize: plane.width,
+            };
+            if (isResize && fallbackReady && !element.hasAttribute("data-rendering")) {
+                const width = preferredWidth();
+                if (width > posterWidth) showPoster(width);
+            }
+            updatePlayback();
+        });
+        resize.observe(element);
+        resize.observe(poster);
 
-		new IntersectionObserver(([entry]) => {
-			intersecting = entry.intersectionRatio >= 0.001;
-			updatePlayback();
-		}, { threshold: 0.001 }).observe(element);
+        new IntersectionObserver(
+            ([entry]) => {
+                intersecting = entry.intersectionRatio >= 0.001;
+                updatePlayback();
+            },
+            { threshold: 0.001 },
+        ).observe(element);
 
-		document.addEventListener('visibilitychange', updatePlayback);
-		reducedMotion.addEventListener('change', updatePlayback);
-		canvas.addEventListener('webglcontextlost', (event) => {
-			event.preventDefault();
-			renderer = null;
-			unavailable = true;
-			updatePlayback();
-		});
+        document.addEventListener("visibilitychange", updatePlayback);
+        reducedMotion.addEventListener("change", updatePlayback);
+        canvas.addEventListener("webglcontextlost", (event) => {
+            event.preventDefault();
+            renderer = null;
+            unavailable = true;
+            updatePlayback();
+        });
 
-		canvas.addEventListener('webglcontextrestored', () => {
-			unavailable = false;
-			updatePlayback();
-		});
+        canvas.addEventListener("webglcontextrestored", () => {
+            unavailable = false;
+            updatePlayback();
+        });
 
-		const pointerArea = element.parentElement ?? element;
-		pointerArea.addEventListener('pointermove', (event) => {
-			if (event.pointerType !== 'mouse') return;
-			const bounds = element.getBoundingClientRect();
-			targetX = (2 * (event.clientX - bounds.left)) / bounds.width - 1;
-			targetY = 1 - (2 * (event.clientY - bounds.top)) / bounds.height;
-		});
-        
-		pointerArea.addEventListener('pointerleave', () => {
-			targetX = 0;
-			targetY = 0;
-		});
-	}
+        const pointerArea = element.parentElement ?? element;
+        pointerArea.addEventListener("pointermove", (event) => {
+            if (event.pointerType !== "mouse") return;
+            const bounds = element.getBoundingClientRect();
+            targetX = (2 * (event.clientX - bounds.left)) / bounds.width - 1;
+            targetY = 1 - (2 * (event.clientY - bounds.top)) / bounds.height;
+        });
 
-	document.querySelectorAll<HTMLElement>('[data-julia-set]').forEach(mountJuliaSet);
+        pointerArea.addEventListener("pointerleave", () => {
+            targetX = 0;
+            targetY = 0;
+        });
+    }
+
+    document.querySelectorAll<HTMLElement>("[data-julia-set]").forEach(mountJuliaSet);
 </script>

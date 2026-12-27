@@ -1,44 +1,58 @@
 ---
-import { fallbackVersion, fallbackWidths, presets, renderLimits } from '../lib/julia-presets';
+import { fallbackVersion, fallbackWidths, presets, renderLimits } from "../lib/julia-presets";
 
 const presetCount = presets.length;
 ---
 
 <script define:vars={{ fallbackVersion, fallbackWidths, presetCount, renderLimits }}>
-	let variant = Math.floor(Math.random() * presetCount);
-	try {
-		if (sessionStorage.getItem('fractal-variant') === String(variant)) {
-			variant = (variant + 1 + Math.floor(Math.random() * (presetCount - 1))) % presetCount;
-		}
-		sessionStorage.setItem('fractal-variant', String(variant));
-	} catch {
-		// The poster still loads when browser storage is unavailable.
-	}
+    let variant = Math.floor(Math.random() * presetCount);
+    try {
+        if (sessionStorage.getItem("fractal-variant") === String(variant)) {
+            variant = (variant + 1 + Math.floor(Math.random() * (presetCount - 1))) % presetCount;
+        }
 
-	const root = document.documentElement;
-	const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-	const width = root.clientWidth || window.innerWidth;
-	const height = window.innerHeight;
-	// Estimate the CSS plane size before layout so the request can start in the head.
-	const plane = matchMedia('(width < 48rem)').matches ? Math.max(1.42 * width, 1.04 * height) : Math.max(0.94 * width, 1.08 * height);
-	const density = Math.min(Math.max(window.devicePixelRatio || 1, renderLimits.minDensity), renderLimits.maxDensity, renderLimits.maxSide / Math.max(width, height));
-	const size = fallbackWidths.find(candidate => candidate >= plane * density) ?? fallbackWidths.at(-1);
+        sessionStorage.setItem("fractal-variant", String(variant));
+    } catch {
+        // The poster still loads when browser storage is unavailable.
+    }
 
-	const image = new Image();
-	image.alt = '';
-	image.decoding = 'async';
-	image.fetchPriority = 'high';
-	image.dataset.variant = String(variant);
-	image.dataset.size = String(size);
-	image.src = `/assets/julia-fallbacks/${variant + 1}/${dark ? 'dark' : 'light'}-${size}.webp?v=${fallbackVersion}`;
+    const root = document.documentElement;
+    const dark = root.dataset.theme
+        ? root.dataset.theme === "dark"
+        : matchMedia("(prefers-color-scheme: dark)").matches;
 
-	// Attach the already-requested image as soon as the hero is parsed.
-	const observer = new MutationObserver(() => {
-		const poster = document.querySelector('[data-julia-set] .julia-fallback');
-		if (!poster) return;
-		poster.append(image);
-		observer.disconnect();
-	});
+    const width = root.clientWidth || window.innerWidth;
+    const height = window.innerHeight;
 
-	observer.observe(root, { childList: true, subtree: true });
+    // Estimate the CSS plane size before layout so the request can start in the head.
+    const plane = matchMedia("(width < 48rem)").matches
+        ? Math.max(1.42 * width, 1.04 * height)
+        : Math.max(0.94 * width, 1.08 * height);
+
+    const density = Math.min(
+        Math.max(window.devicePixelRatio || 1, renderLimits.minDensity),
+        renderLimits.maxDensity,
+        renderLimits.maxSide / Math.max(width, height),
+    );
+
+    const size =
+        fallbackWidths.find((candidate) => candidate >= plane * density) ?? fallbackWidths.at(-1);
+
+    const image = new Image();
+    image.alt = "";
+    image.decoding = "async";
+    image.fetchPriority = "high";
+    image.dataset.variant = String(variant);
+    image.dataset.size = String(size);
+    image.src = `/assets/julia-fallbacks/${variant + 1}/${dark ? "dark" : "light"}-${size}.webp?v=${fallbackVersion}`;
+
+    // Attach the already-requested image as soon as the hero is parsed.
+    const observer = new MutationObserver(() => {
+        const poster = document.querySelector("[data-julia-set] .julia-fallback");
+        if (!poster) return;
+        poster.append(image);
+        observer.disconnect();
+    });
+
+    observer.observe(root, { childList: true, subtree: true });
 </script>

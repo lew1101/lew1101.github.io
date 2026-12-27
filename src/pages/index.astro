@@ -1,86 +1,120 @@
 ---
-import { getCollection } from 'astro:content';
-import ContentCard from '../components/ContentCard.astro';
-import JuliaFallbackPreload from '../components/JuliaFallbackPreload.astro';
-import JuliaSet from '../components/JuliaSet.astro';
-import BaseLayout from '../layouts/BaseLayout.astro';
+import { getCollection } from "astro:content";
+import ContentCard from "../components/ContentCard.astro";
+import JuliaFallbackPreload from "../components/JuliaFallbackPreload.astro";
+import JuliaSet from "../components/JuliaSet.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
 
 const [projects, notes] = await Promise.all([
-	getCollection('projects', ({ data }) => data.featured),
-	getCollection('notes', ({ data }) => data.featured),
+    getCollection("projects", ({ data }) => data.featured),
+    getCollection("notes", ({ data }) => data.featured),
 ]);
 
 const highlights = [...projects, ...notes]
-	.sort((left, right) => left.data.title.localeCompare(right.data.title))
-	.slice(0, 3);
+    .sort((left, right) => left.data.title.localeCompare(right.data.title))
+    .slice(0, 3);
 ---
 
 <BaseLayout landing>
-	<JuliaFallbackPreload slot="head" />
-	<section id="home-hero" class="relative isolate grid min-h-svh grid-rows-[1fr_auto] gap-4 pt-24 pb-5 sm:pb-6" aria-labelledby="home-name">
-		<JuliaSet />
-		<div class="landing-copy mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] content-center items-center gap-2 px-5 sm:px-8 md:grid-cols-2 md:gap-8">
-			<div>
-				<p class="mb-[5px] font-wordmark text-sm text-base-content/65">~$ whoami</p>
-				<h1 id="home-name" class="text-[clamp(2.375rem,6vw,4rem)] leading-tight font-semibold tracking-[-0.04em] italic">
-					Kenneth Lew
-				</h1>
-				<p class="mt-4 max-w-[36ch] text-base leading-relaxed text-base-content/75 sm:text-lg">
-					I'm an Engineering Physics student at UBC interested in embedded systems, control theory, and robotics.
-				</p>
-			</div>
-		</div>
-		<a class="group grid size-11 place-items-center justify-self-center text-base-content focus-visible:outline-2 focus-visible:outline-offset-2" href="#showcase" aria-label="Scroll to showcase">
-			<svg class="size-6 opacity-50 group-hover:opacity-80 group-focus-visible:opacity-80 motion-safe:transition-[translate,opacity] motion-safe:group-hover:translate-y-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-				<path d="m6 9 6 6 6-6" />
-			</svg>
-		</a>
-	</section>
-	<div class="mx-auto max-w-5xl px-5 sm:px-8">
-		<section id="showcase" class="mx-auto max-w-4xl border-t border-base-300 py-12 sm:py-16" aria-labelledby="showcase-heading">
-			<h2 id="showcase-heading" class="mb-6 text-3xl font-bold tracking-tight sm:mb-8 sm:text-4xl">Showcase</h2>
-			{highlights.length > 0 ? (
-				<ul class="grid gap-5 sm:gap-6" role="list">
-					{highlights.map(entry => (
-						<li>
-							<ContentCard {...entry.data} href={`/${entry.collection}/${entry.id}`} kind={entry.collection === 'projects' ? 'Project' : 'Note'} />
-						</li>
-					))}
-				</ul>
-			) : (
-				<p class="text-base-content/70">Coming Soon</p>
-			)}
-		</section>
-	</div>
+    <JuliaFallbackPreload slot="head" />
+    <section
+        id="home-hero"
+        class="relative isolate grid min-h-svh grid-rows-[1fr_auto] gap-4 pt-24 pb-5 sm:pb-6"
+        aria-labelledby="home-name"
+    >
+        <JuliaSet />
+        <div class="landing-copy mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] content-center items-center gap-2 px-5 sm:px-8 md:grid-cols-2 md:gap-8">
+            <div>
+                <p class="mb-[5px] font-wordmark text-sm text-base-content/65">~$ whoami</p>
+                <h1
+                    id="home-name"
+                    class="text-[clamp(2.375rem,6vw,4rem)] leading-tight font-semibold tracking-[-0.04em] italic"
+                >
+                    Kenneth Lew
+                </h1>
+                <p class="mt-4 max-w-[36ch] text-base leading-relaxed text-base-content/75 sm:text-lg">
+                    I'm an Engineering Physics student at UBC interested in embedded systems,
+                    control theory, and robotics.
+                </p>
+            </div>
+        </div>
+        <a
+            class="group grid size-11 place-items-center justify-self-center text-base-content focus-visible:outline-2 focus-visible:outline-offset-2"
+            href="#showcase"
+            aria-label="Scroll to showcase"
+        >
+            <svg
+                class="size-6 opacity-50 group-hover:opacity-80 group-focus-visible:opacity-80 motion-safe:transition-[translate,opacity] motion-safe:group-hover:translate-y-1"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+            >
+                <path d="m6 9 6 6 6-6" />
+            </svg>
+        </a>
+    </section>
+    <div class="mx-auto max-w-5xl px-5 sm:px-8">
+        <section
+            id="showcase"
+            class="mx-auto max-w-4xl border-t border-base-300 py-12 sm:py-16"
+            aria-labelledby="showcase-heading"
+        >
+            <h2
+                id="showcase-heading"
+                class="mb-6 text-3xl font-bold tracking-tight sm:mb-8 sm:text-4xl"
+            >
+                Showcase
+            </h2>
+            {highlights.length > 0 ? (
+                <ul class="grid gap-5 sm:gap-6" role="list">
+                    {highlights.map((entry) => (
+                        <li>
+                            <ContentCard
+                                {...entry.data}
+                                href={`/${entry.collection}/${entry.id}`}
+                                kind={entry.collection === "projects" ? "Project" : "Note"}
+                            />
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <p class="text-base-content/70">Coming Soon</p>
+            )}
+        </section>
+    </div>
 </BaseLayout>
 
 <style>
-	@font-face {
-		font-family: 'Zilla Slab';
-		src: url('/fonts/zilla-slab-600-italic-latin.woff2') format('woff2');
-		font-style: italic;
-		font-weight: 600;
-		font-display: swap;
-	}
+    @font-face {
+        font-family: "Zilla Slab";
+        src: url("/fonts/zilla-slab-600-italic-latin.woff2") format("woff2");
+        font-style: italic;
+        font-weight: 600;
+        font-display: swap;
+    }
 
-	#home-name {
-		font-family: 'Zilla Slab', Georgia, serif;
-	}
+    #home-name {
+        font-family: "Zilla Slab", Georgia, serif;
+    }
 
-	#showcase {
-		scroll-margin-top: var(--landing-header-height, 5.5rem);
-		min-height: calc(100svh - var(--landing-header-height, 5.5rem));
-	}
+    #showcase {
+        scroll-margin-top: var(--landing-header-height, 5.5rem);
+        min-height: calc(100svh - var(--landing-header-height, 5.5rem));
+    }
 
-	@media (prefers-reduced-motion: no-preference) {
-		:global(html:has(#showcase)) {
-			scroll-behavior: smooth;
-		}
-	}
+    @media (prefers-reduced-motion: no-preference) {
+        :global(html:has(#showcase)) {
+            scroll-behavior: smooth;
+        }
+    }
 
-	@media (width < 48rem) {
-		.landing-copy {
-			grid-template-rows: auto min(108vw, 30rem, max(10rem, calc(100svh - 24.25rem)));
-		}
-	}
+    @media (width < 48rem) {
+        .landing-copy {
+            grid-template-rows: auto min(108vw, 30rem, max(10rem, calc(100svh - 24.25rem)));
+        }
+    }
 </style>

@@ -4,11 +4,7 @@
     "editor.codeActionsOnSave": {
         "source.fixAll.eslint": "explicit"
     },
-    "eslint.validate": [
-        "javascript",
-        "typescript",
-        "astro"
-    ],
+    "eslint.validate": ["javascript", "typescript", "astro"],
     "[astro]": {
         "editor.defaultFormatter": "astro-build.astro-vscode"
     },
