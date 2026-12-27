@@ -355,8 +355,21 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
             depth: false,
             premultipliedAlpha: false,
             powerPreference: "low-power",
+            failIfMajorPerformanceCaveat: true,
         });
         if (!gl) return null;
+
+        // Some browsers still expose a software context. Check its backend before compiling.
+        const rendererInfo = gl.getExtension("WEBGL_debug_renderer_info");
+        const backend = gl.getParameter(rendererInfo?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
+        if (
+            typeof backend === "string" &&
+            /swiftshader|llvmpipe|softpipe|swrast|software rasteri[sz]er|software renderer|microsoft basic render driver|\bwarp\b/i.test(
+                backend,
+            )
+        ) {
+            return null;
+        }
 
         // Keep animation available on drivers that cannot compile the multisample shader.
         const cubic = family === "cubic";
@@ -422,6 +435,7 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
             x: number,
             y: number,
             density: number,
+            iterationScale: number,
         ) => {
             const { width, height, origin, planeSize: span } = viewport;
             const { seed: baseSeed, angle: baseAngle, focus, morph, variation } = parameters;
@@ -462,14 +476,20 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
                     variation.seed[1] * progress,
             );
             const zoomDepth = Math.log2(magnification);
-            gl.uniform1i(
-                iterations,
-                Math.min(maxIterations, baseIterations + Math.round(36 * zoomDepth)),
+            const iterationLimit = Math.min(
+                maxIterations,
+                baseIterations + Math.round(36 * zoomDepth),
             );
+            gl.uniform1i(iterations, Math.round(iterationLimit * iterationScale));
 
             gl.drawArrays(gl.TRIANGLES, 0, 3);
         };
-        return { setPalette, draw };
+        const dispose = () => {
+            gl.useProgram(null);
+            gl.deleteBuffer(triangle);
+            gl.deleteProgram(program);
+        };
+        return { setPalette, draw, dispose };
     }
 
     function mountJuliaSet(element: HTMLElement) {
@@ -555,7 +575,7 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
 
         const updateTheme = () => {
             renderer?.setPalette(theme());
-            if (!element.hasAttribute("data-rendering")) showPoster();
+            if (!element.hasAttribute("data-rendering") || quality.useFallback) showPoster();
         };
 
         function setStillParameters(next: FractalParameters) {
@@ -576,7 +596,7 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
                 // The selected preset still applies when browser storage is unavailable.
             }
             const next = createFractalParameters(presets[variant]);
-            if (element.hasAttribute("data-rendering")) {
+            if (element.hasAttribute("data-rendering") && !quality.useFallback) {
                 transition = { from: parameters, to: next, elapsed: 0, duration };
             } else {
                 setStillParameters(next);
@@ -597,6 +617,10 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
         }
 
         function draw(now: number) {
+            if (!canRender()) {
+                updatePlayback();
+                return;
+            }
             frame = window.requestAnimationFrame(draw);
 
             const deadline = nextDraw ?? now;
@@ -643,8 +667,21 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
             const density = baseDensity * Math.min(quality.scale, upperScale);
             const start = performance.now();
 
-            renderer?.draw(viewport, parameters, progress, phase, x, y, density);
-            quality.recordFrame(now, elapsed, performance.now() - start, upperScale);
+            renderer?.draw(
+                viewport,
+                parameters,
+                progress,
+                phase,
+                x,
+                y,
+                density,
+                quality.iterationScale,
+            );
+            quality.recordFrame(elapsed, performance.now() - start, upperScale);
+            if (quality.useFallback) {
+                updatePlayback();
+                return;
+            }
 
             const interval = quality.frameInterval;
 
@@ -655,6 +692,7 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
         const canRender = () =>
             !reducedMotion.matches &&
             !unavailable &&
+            !quality.useFallback &&
             fallbackReady &&
             intersecting &&
             !document.hidden &&
@@ -691,12 +729,21 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
         }
 
         function updatePlayback() {
-            const useFallback = reducedMotion.matches || unavailable;
+            const showStillImmediately = reducedMotion.matches || unavailable;
 
-            if (useFallback && element.hasAttribute("data-rendering")) {
-                element.removeAttribute("data-rendering");
+            if (
+                (showStillImmediately || quality.useFallback) &&
+                element.hasAttribute("data-rendering")
+            ) {
                 if (transition) setStillParameters(transition.to);
                 showPoster(preferredWidth());
+                // Keep the last frame visible until the still is ready when performance is low.
+                if (showStillImmediately || fallbackReady)
+                    element.removeAttribute("data-rendering");
+            }
+            if (quality.useFallback && renderer) {
+                renderer.dispose();
+                renderer = null;
             }
             if (!canvas || !canRender()) {
                 window.cancelAnimationFrame(frame);
