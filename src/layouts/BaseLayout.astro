@@ -5,17 +5,18 @@ import "../styles/global.css";
 
 interface Props {
     title?: string;
+    description?: string;
     fillViewport?: boolean;
     landing?: boolean;
 }
 
-const { title, fillViewport = false, landing = false } = Astro.props;
+const { title, description, fillViewport = false, landing = false } = Astro.props;
 ---
 
 <!doctype html>
 <html lang="en">
     <head>
-        <BaseHead title={title ? `${title} | Kenneth Lew` : undefined}>
+        <BaseHead title={title ? `${title} | Kenneth Lew` : undefined} description={description}>
             <script is:inline>
                 try {
                     const theme = localStorage.getItem("theme");
@@ -27,21 +28,6 @@ const { title, fillViewport = false, landing = false } = Astro.props;
                 }
             </script>
             <slot name="head" />
-            <link rel="preconnect" href="https://rsms.me" />
-            <link rel="stylesheet" href="https://rsms.me/inter/inter.css" />
-            {landing && (
-                <>
-                    <link
-                        rel="preconnect"
-                        href="https://fonts.gstatic.com"
-                        crossorigin="anonymous"
-                    />
-                    <link
-                        rel="stylesheet"
-                        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&display=swap"
-                    />
-                </>
-            )}
         </BaseHead>
     </head>
     <body

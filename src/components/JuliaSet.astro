@@ -125,10 +125,14 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
 
 <script>
     import {
+        createFractalParameters,
         fallbackUrl,
         fallbackWidths,
+        interpolateFractalParameters,
+        pickNearbyPreset,
         presets,
         renderDensity,
+        type FractalParameters,
         type FractalView,
         type Point,
     } from "../lib/julia-presets";
@@ -136,6 +140,10 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
 
     const baseIterations = 88;
     const maxIterations = 144;
+    const minimumHiddenTime = 10_000;
+    const automaticPresetInterval = 30_000;
+    const returnTransitionSeconds = 10;
+    const automaticTransitionSeconds = 18;
 
     const vertexSource = /* glsl */ `
 		attribute vec2 a_position;
@@ -296,9 +304,10 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
         planeSize: number;
     };
 
-    function createProgram(gl: WebGLRenderingContext, fragment: string) {
+    async function createProgram(gl: WebGLRenderingContext, fragment: string, signal: AbortSignal) {
         const program = gl.createProgram();
         if (!program) return null;
+        const parallel = gl.getExtension("KHR_parallel_shader_compile");
         for (const [type, source] of [
             [gl.VERTEX_SHADER, vertexSource],
             [gl.FRAGMENT_SHADER, fragment],
@@ -310,27 +319,35 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
             }
             gl.shaderSource(shader, source);
             gl.compileShader(shader);
-            if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-                gl.deleteShader(shader);
-                gl.deleteProgram(program);
-                return null;
-            }
             gl.attachShader(program, shader);
             gl.deleteShader(shader);
         }
 
         gl.linkProgram(program);
-        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        // Poll completion before querying link status, which can block during compilation.
+        while (
+            parallel &&
+            !signal.aborted &&
+            !gl.isContextLost() &&
+            !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)
+        ) {
+            await new Promise<number>((resolve) => window.requestAnimationFrame(resolve));
+        }
+        if (
+            signal.aborted ||
+            gl.isContextLost() ||
+            !gl.getProgramParameter(program, gl.LINK_STATUS)
+        ) {
             gl.deleteProgram(program);
             return null;
         }
         return program;
     }
 
-    function createRenderer(
+    async function createRenderer(
         canvas: HTMLCanvasElement,
-        preset: FractalView,
-        variation: { angle: number; seed: Point },
+        family: FractalView["family"],
+        signal: AbortSignal,
     ) {
         const gl = canvas.getContext("webgl", {
             alpha: true,
@@ -342,11 +359,12 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
         if (!gl) return null;
 
         // Keep animation available on drivers that cannot compile the multisample shader.
-        const cubic = preset.family === "cubic";
+        const cubic = family === "cubic";
         const source = cubic ? `#define FRACTAL_CUBIC\n${fragmentSource}` : fragmentSource;
-        const program =
-            createProgram(gl, `#define JULIA_MULTISAMPLING\n${source}`) ??
-            createProgram(gl, source);
+        let program = await createProgram(gl, `#define JULIA_MULTISAMPLING\n${source}`, signal);
+        if (!program && !signal.aborted && !gl.isContextLost()) {
+            program = await createProgram(gl, source, signal);
+        }
 
         if (!program) return null;
 
@@ -398,6 +416,7 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
 
         const draw = (
             viewport: Viewport,
+            parameters: FractalParameters,
             progress: number,
             phase: number,
             x: number,
@@ -405,6 +424,7 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
             density: number,
         ) => {
             const { width, height, origin, planeSize: span } = viewport;
+            const { seed: baseSeed, angle: baseAngle, focus, morph, variation } = parameters;
             const bufferWidth = Math.max(1, Math.round(width * density));
             const bufferHeight = Math.max(1, Math.round(height * density));
 
@@ -425,24 +445,20 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
             // Scale the orbit with the viewport so it stays near the selected detail as it zooms.
             const panX = cubic ? (0.22 * Math.sin(2 * phase)) / magnification : 0;
             const panY = cubic ? (0.16 * Math.sin(3 * phase)) / magnification : 0;
-            gl.uniform2f(
-                center,
-                preset.focus[0] * progress + panX,
-                preset.focus[1] * progress + panY,
-            );
+            gl.uniform2f(center, focus[0] * progress + panX, focus[1] * progress + panY);
             gl.uniform1f(zoom, magnification);
 
             const rotation = cubic ? 0.18 * Math.sin(2 * phase) : 0.11 * Math.sin(phase);
             // Start from the fallback's exact view, then gradually introduce the random offsets.
-            gl.uniform1f(angle, preset.angle + rotation + variation.angle * progress);
+            gl.uniform1f(angle, baseAngle + rotation + variation.angle * progress);
             // The Julia parameter traces a small loop around its starting value.
 
             const morphPhase = phase * (56 / 43);
             gl.uniform2f(
                 seed,
-                preset.seed[0] + preset.morph * Math.sin(morphPhase) + variation.seed[0] * progress,
-                preset.seed[1] +
-                    0.65 * preset.morph * Math.sin(2 * morphPhase) +
+                baseSeed[0] + morph * Math.sin(morphPhase) + variation.seed[0] * progress,
+                baseSeed[1] +
+                    0.65 * morph * Math.sin(2 * morphPhase) +
                     variation.seed[1] * progress,
             );
             const zoomDepth = Math.log2(magnification);
@@ -467,21 +483,24 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
             image.decoding = "async";
             poster.append(image);
         }
-        const variant = Number(image.dataset.variant ?? 0);
-        const preset = presets[variant];
-        const variation = {
-            seed: [
-                (Math.random() - 0.5) * preset.morph,
-                (Math.random() - 0.5) * preset.morph,
-            ] as Point,
-            angle: (Math.random() - 0.5) * 0.18,
-        };
+        let variant = Number(image.dataset.variant ?? 0);
+        const family = presets[variant].family;
+        let parameters = createFractalParameters(presets[variant]);
+        let transition: {
+            from: FractalParameters;
+            to: FractalParameters;
+            elapsed: number;
+            duration: number;
+        } | null = null;
+        let visibleTimeSinceChange = 0;
+        let hiddenAt = document.hidden ? Date.now() : null;
         const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
         const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
         const root = document.documentElement;
         let posterWidth = Number(image.dataset.size ?? 1280);
         let posterUrl = "";
-        let renderer: ReturnType<typeof createRenderer> = null;
+        let renderer: Awaited<ReturnType<typeof createRenderer>> = null;
+        let startup: AbortController | null = null;
         let fallbackReady = false;
         let unavailable = false;
         let intersecting = false;
@@ -539,15 +558,76 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
             if (!element.hasAttribute("data-rendering")) showPoster();
         };
 
+        function setStillParameters(next: FractalParameters) {
+            parameters = next;
+            transition = null;
+            seconds = 0;
+            x = 0;
+            y = 0;
+        }
+
+        function changePreset(duration: number) {
+            visibleTimeSinceChange = 0;
+            // Keep the current family so the same shader can draw the entire transition.
+            variant = pickNearbyPreset(variant, parameters.seed);
+            try {
+                sessionStorage.setItem("fractal-variant", String(variant));
+            } catch {
+                // The selected preset still applies when browser storage is unavailable.
+            }
+            const next = createFractalParameters(presets[variant]);
+            if (element.hasAttribute("data-rendering")) {
+                transition = { from: parameters, to: next, elapsed: 0, duration };
+            } else {
+                setStillParameters(next);
+                showPoster();
+            }
+        }
+
+        function updateVisibility() {
+            if (document.hidden) {
+                hiddenAt ??= Date.now();
+            } else {
+                if (hiddenAt !== null && Date.now() - hiddenAt >= minimumHiddenTime) {
+                    changePreset(returnTransitionSeconds);
+                }
+                hiddenAt = null;
+            }
+            updatePlayback();
+        }
+
         function draw(now: number) {
             frame = window.requestAnimationFrame(draw);
 
             const deadline = nextDraw ?? now;
             if (now + 0.75 < deadline) return;
+
             const elapsed = lastDraw === null ? 0 : now - lastDraw;
             lastDraw = now;
+
             const delta = Math.min(elapsed / 1000, 0.1);
             seconds += delta * 0.4;
+            visibleTimeSinceChange += elapsed;
+
+            if (transition) {
+                transition.elapsed += delta;
+                const amount = Math.min(transition.elapsed / transition.duration, 1);
+
+                if (amount === 1) {
+                    parameters = transition.to;
+                    transition = null;
+                } else {
+                    const eased = amount * amount * (3 - 2 * amount);
+                    parameters = interpolateFractalParameters(
+                        transition.from,
+                        transition.to,
+                        eased,
+                    );
+                }
+            }
+            if (!transition && visibleTimeSinceChange >= automaticPresetInterval) {
+                changePreset(automaticTransitionSeconds);
+            }
 
             const phase = (seconds * 2 * Math.PI) / 56;
             const progress = (1 - Math.cos(phase)) * 0.5;
@@ -555,17 +635,59 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
             const ease = 1 - Math.exp(-4 * delta);
             x += (targetX - x) * ease;
             y += (targetY - y) * ease;
+
             const { width, height } = viewport;
             const pixelRatio = window.devicePixelRatio || 1;
             const baseDensity = renderDensity(width, height, pixelRatio);
             const upperScale = maximumResolutionScale(width, height, pixelRatio, baseDensity);
             const density = baseDensity * Math.min(quality.scale, upperScale);
             const start = performance.now();
-            renderer?.draw(viewport, progress, phase, x, y, density);
+
+            renderer?.draw(viewport, parameters, progress, phase, x, y, density);
             quality.recordFrame(now, elapsed, performance.now() - start, upperScale);
+
             const interval = quality.frameInterval;
+
             nextDraw = (now - deadline > interval ? now : deadline) + interval;
             if (!element.hasAttribute("data-rendering")) element.setAttribute("data-rendering", "");
+        }
+
+        const canRender = () =>
+            !reducedMotion.matches &&
+            !unavailable &&
+            fallbackReady &&
+            intersecting &&
+            !document.hidden &&
+            viewport.width >= 1 &&
+            viewport.height >= 1;
+
+        async function startRenderer(canvas: HTMLCanvasElement) {
+            const controller = new AbortController();
+            startup = controller;
+
+            await new Promise<void>((resolve) => {
+                if (typeof window.requestIdleCallback === "function") {
+                    window.requestIdleCallback(() => resolve(), { timeout: 500 });
+                } else {
+                    window.setTimeout(resolve, 100);
+                }
+            });
+            if (controller.signal.aborted) return;
+            if (!canRender()) {
+                startup = null;
+                return;
+            }
+
+            const nextRenderer = await createRenderer(canvas, family, controller.signal).catch(
+                () => null,
+            );
+            if (controller.signal.aborted) return;
+
+            startup = null;
+            renderer = nextRenderer;
+            unavailable = !renderer;
+            renderer?.setPalette(theme());
+            updatePlayback();
         }
 
         function updatePlayback() {
@@ -573,17 +695,10 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
 
             if (useFallback && element.hasAttribute("data-rendering")) {
                 element.removeAttribute("data-rendering");
+                if (transition) setStillParameters(transition.to);
                 showPoster(preferredWidth());
             }
-            if (
-                !canvas ||
-                useFallback ||
-                !fallbackReady ||
-                !intersecting ||
-                document.hidden ||
-                viewport.width < 1 ||
-                viewport.height < 1
-            ) {
+            if (!canvas || !canRender()) {
                 window.cancelAnimationFrame(frame);
                 frame = 0;
                 nextDraw = null;
@@ -593,22 +708,15 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
             }
 
             if (!renderer) {
-                try {
-                    renderer = createRenderer(canvas, preset, variation);
-                } catch {
-                    renderer = null;
-                }
-                if (!renderer) {
-                    unavailable = true;
-                    return;
-                }
-                renderer.setPalette(theme());
+                if (!startup) void startRenderer(canvas);
+                return;
             }
 
             if (!frame) frame = window.requestAnimationFrame(draw);
         }
 
         showPoster();
+        document.addEventListener("visibilitychange", updateVisibility);
         systemTheme.addEventListener("change", updateTheme);
         new MutationObserver(updateTheme).observe(root, {
             attributeFilter: ["data-theme"],
@@ -646,10 +754,11 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
             { threshold: 0.001 },
         ).observe(element);
 
-        document.addEventListener("visibilitychange", updatePlayback);
         reducedMotion.addEventListener("change", updatePlayback);
         canvas.addEventListener("webglcontextlost", (event) => {
             event.preventDefault();
+            startup?.abort();
+            startup = null;
             renderer = null;
             unavailable = true;
             updatePlayback();

@@ -4,7 +4,11 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 const resumeUrl = "/assets/resume.pdf";
 ---
 
-<BaseLayout title="Resume" fillViewport>
+<BaseLayout
+    title="Resume"
+    description="View or download Kenneth Lew's résumé as a PDF."
+    fillViewport
+>
     <div class="mx-auto flex min-h-0 w-full max-w-[1100px] flex-1 flex-col gap-2 pt-6 sm:w-[94vw]">
         <div class="flex shrink-0 items-center justify-end gap-2 px-3 sm:px-0">
             <a class="btn btn-ghost btn-md" href={resumeUrl} download>

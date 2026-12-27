@@ -7,6 +7,9 @@ export type FractalView = {
     angle: number;
     focus: Point;
 };
+export type FractalParameters = Omit<FractalView, "family"> & {
+    variation: { angle: number; seed: Point };
+};
 
 // Each preset has matching first-frame stills in both themes.
 export const presets: FractalView[] = [
@@ -123,6 +126,55 @@ export const presets: FractalView[] = [
         focus: [0.34, -0.15],
     },
 ];
+
+export function createFractalParameters(preset: FractalView): FractalParameters {
+    const { seed, morph, angle, focus } = preset;
+    return {
+        seed,
+        morph,
+        angle,
+        focus,
+        variation: {
+            seed: [(Math.random() - 0.5) * morph, (Math.random() - 0.5) * morph],
+            angle: (Math.random() - 0.5) * 0.18,
+        },
+    };
+}
+
+export function pickNearbyPreset(currentIndex: number, seed: Point) {
+    const { family } = presets[currentIndex];
+    const distance = (preset: FractalView) =>
+        Math.hypot(preset.seed[0] - seed[0], preset.seed[1] - seed[1]);
+    const candidates = presets
+        .map((preset, index) => ({ preset, index }))
+        .filter(({ preset, index }) => index !== currentIndex && preset.family === family)
+        .sort((left, right) => distance(left.preset) - distance(right.preset))
+        .slice(0, 3);
+    return candidates[Math.floor(Math.random() * candidates.length)].index;
+}
+
+export function interpolateFractalParameters(
+    from: FractalParameters,
+    to: FractalParameters,
+    amount: number,
+): FractalParameters {
+    const mix = (start: number, end: number) => start + (end - start) * amount;
+    const mixPoint = (start: Point, end: Point): Point => [
+        mix(start[0], end[0]),
+        mix(start[1], end[1]),
+    ];
+
+    return {
+        seed: mixPoint(from.seed, to.seed),
+        morph: mix(from.morph, to.morph),
+        angle: mix(from.angle, to.angle),
+        focus: mixPoint(from.focus, to.focus),
+        variation: {
+            angle: mix(from.variation.angle, to.variation.angle),
+            seed: mixPoint(from.variation.seed, to.variation.seed),
+        },
+    };
+}
 
 export const fallbackWidths = [864, 1280, 1728];
 export const fallbackVersion = 2;

@@ -1,14 +1,18 @@
 ---
 interface Props {
     title?: string;
+    description?: string;
 }
 
 const siteName = "Kenneth Lew";
-const { title = siteName } = Astro.props;
+const siteDescription =
+    "Portfolio of Kenneth Lew, an Engineering Physics student at UBC interested in embedded systems, control theory, and robotics.";
+const { title = siteName, description } = Astro.props;
 ---
 
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width" />
+<meta name="description" content={description?.trim() || siteDescription} />
 <meta name="generator" content={Astro.generator} />
 <link rel="icon" type="image/png" href="/icons/favicon-96x96.png" sizes="96x96" />
 <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
