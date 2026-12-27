@@ -1,6 +1,6 @@
 # Kenneth Lew
 
-Personal portfolio built with Atro and Typescripts.
+Personal portfolio built with Astro and Typescript.
 
 [Visit Website ↗](lew1101.github.io)
 
