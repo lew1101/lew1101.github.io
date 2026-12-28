@@ -1,0 +1,132 @@
+---
+title: "Mandelbrot Set Renderer"
+description: "A C++ command-line renderer for exploring the Mandelbrot set with smooth colouring and configurable zoom bounds."
+createdAt: "2023-04-13T01:22:02Z"
+
+image: "../../assets/projects/mandelbrot/mandelbrot-set.webp"
+imageAlt: "A black Mandelbrot set surrounded by green, orange, and violet escape-time colours."
+
+tags: ["C++", "Fractals", "Numerical Computing", "Computer Graphics"]
+links:
+    - label: Source code
+      url: https://github.com/lew1101/mandelbrot
+      icon: github
+---
+
+import { Image } from "astro:assets";
+
+import mandelbrotBoundary from "../../assets/projects/mandelbrot/mandelbrot-boundary.webp";
+import mandelbrotZoom from "../../assets/projects/mandelbrot/mandelbrot-zoom.webp";
+
+<div className="flex flex-wrap items-center gap-2" role="group" aria-label="Project technologies">
+    <a href="https://cmake.org/">
+        <img
+            src="https://img.shields.io/badge/CMake-064F8C?style=flat-square&amp;logo=cmake"
+            alt="CMake"
+            height="20"
+        />
+    </a>
+    <a href="https://github.com/lew1101/mandelbrot/blob/main/CMakeLists.txt">
+        <img
+            src="https://img.shields.io/badge/C%2B%2B-17-00599C?style=flat-square&amp;logo=cplusplus"
+            alt="C++17"
+            height="20"
+        />
+    </a>
+</div>
+
+<figure>
+    <Image
+        src={mandelbrotBoundary}
+        alt="Black bulbs with branching green and white filaments against purple and orange gradients."
+    />
+    <figcaption>Escape-time colours along a zoomed section of the Mandelbrot boundary.</figcaption>
+</figure>
+
+# Technical Experience
+
+**Numerical Methods**
+
+- Escape-time iteration in the complex plane using real and imaginary components.
+- Continuous escape-time estimates and phase-shifted sinusoidal RGB colouring.
+
+**Software**
+
+- C++17 command-line interface with configurable real and imaginary bounds.
+- CMake build configuration and bitmap export.
+
+# Project Overview
+
+When I was reading James Gleick's _Chaos: Making a New Science_, I became fascinated by how simple iterative equations could give rise to seemingly infinite complexity.
+
+I built a C++ renderer to explore the small structures that appear when you zoom in on the boundary of the Mandelbrot set. The program samples a rectangle in the complex plane and writes an 1800 &times; 1200 bitmap. Changing the bounds lets you zoom or pan without changing the image dimensions.
+
+## Definition
+
+The Mandelbrot is defined as the set of complex numbers $c$ for which the iterative formula:
+
+$$
+z_{n+1}=z_n^2+c.
+$$
+
+does not diverge to infinity when iterated from $z_0=0$.
+
+## Escape-Time Rendering
+
+To numerically approximate the Mandelbrot set, I used a technique known as **escape-time rendering**. Starting from $z_0=0$, the renderer repeatedly computes:
+
+$$
+z_{n+1}=z_n^2+c.
+$$
+
+If the orbit escapes, the renderer uses the number of iterations and the final magnitude to colour the pixel. Pixels that reach the 1,000-iteration limit stay black. This limit keeps the render finite and makes the black region a numerical approximation of the set.
+
+## Smooth Colouring
+
+If I colour each pixel by its integer escape count, every point that escapes on the same iteration gets the same colour. That creates flat bands. The final value of the orbit gives a little more information. Two points can escape on the same iteration and overshoot the escape radius by different amounts.
+
+### A Fractional Escape Count
+
+Let $n$ be the escape iteration and $r_n=|z_n|$ the magnitude at that step. My renderer stops an escaping orbit when $r_n^2\ge 256$, which corresponds to a radius of $16$.
+
+Once $|z_n|^2$ is large compared with $|c|$, the squaring term in $z_{n+1}=z_n^2+c$ dominates, so $r_{n+1}\approx r_n^2$. A logarithm turns that squaring into doubling. Taking a second logarithm, in base two, turns the doubling into an increment of one.
+
+$$
+\log_2\bigl(\log_2 r_{n+1}\bigr)
+\approx \log_2\bigl(2\log_2 r_n\bigr)
+= 1+\log_2\bigl(\log_2 r_n\bigr).
+$$
+
+Sampling one iteration later adds one to $n$ and approximately one to the double logarithm. Subtracting the two therefore gives almost the same value at either step. With the palette offset of $1$ used in the renderer, the **smooth escape count** is
+
+$$
+\boxed{\nu=n+1-\log_2\bigl(\log_2 r_n\bigr)}.
+$$
+
+For example, two orbits that escape at $n=12$ can have final magnitudes of $16$ and $64$. Their smooth counts are $11$ and about $10.42$. The larger overshoot gives a smaller count, which is what I would expect from a point escaping more quickly.
+
+In the code, if $z_n=x+iy$, I compute $\zeta=\tfrac12\ln(x^2+y^2)=\ln r_n$. Then $\log_2(\log_2 r_n)=\ln(\zeta/\ln 2)/\ln 2$. This form avoids calculating a square root. [Renderer implementation](https://github.com/lew1101/mandelbrot/blob/main/mandelbrot.cpp)
+
+### Mapping the Count to RGB
+
+I feed $\nu$ into three sine waves. Each channel has the form $140+115\sin(\omega\nu+\phi)$, where $\omega$ controls how quickly it cycles and $\phi$ shifts where it starts. The midpoint of $140$ and amplitude of $115$ keep the channel values between $25$ and $255$. The code truncates each value to an integer when it writes the pixel.
+
+$$
+\begin{aligned}
+R(\nu) &= \left\lfloor 140+115\sin(0.17\nu)\right\rfloor,\\
+G(\nu) &= \left\lfloor 140+115\sin(0.15\nu+2)\right\rfloor,\\
+B(\nu) &= \left\lfloor 140+115\sin(0.20\nu+4)\right\rfloor.
+\end{aligned}
+$$
+
+The period of each wave is $2\pi/\omega$, so red, green, and blue cycle about every $37$, $42$, and $31$ units of $\nu$ respectively. The different rates and phase offsets keep the channels from peaking together and create the shifting hues. Even with the same integer escape count, each orbit gets its own shade. [Sine-wave colour palettes](https://krazydad.com/tutorials/makecolors.php)
+
+<figure>
+    <Image
+        src={mandelbrotZoom}
+        alt="A magnified region of the Mandelbrot boundary with fine spiral branches in green, violet, and white."
+    />
+    <figcaption>
+        A close-up from the renderer showing spiral structures along the boundary.
+    </figcaption>
+</figure>

@@ -4,6 +4,7 @@ import ContentCard from "../components/ContentCard.astro";
 import JuliaFallbackPreload from "../components/JuliaFallbackPreload.astro";
 import JuliaSet from "../components/JuliaSet.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { compareNewestFirst } from "../lib/content-order";
 
 const [projects, notes] = await Promise.all([
     getCollection("projects", ({ data }) => data.featured && !data.draft),
@@ -11,7 +12,11 @@ const [projects, notes] = await Promise.all([
 ]);
 
 const highlights = [...projects, ...notes]
-    .sort((left, right) => left.data.title.localeCompare(right.data.title))
+    .sort(
+        (left, right) =>
+            compareNewestFirst(left.data.createdAt, right.data.createdAt) ||
+            left.data.title.localeCompare(right.data.title),
+    )
     .slice(0, 3);
 ---
 

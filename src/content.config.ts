@@ -9,6 +9,7 @@ const entrySchema = ({ image }: SchemaContext) =>
         image: z.union([z.string().startsWith("/"), image()]).optional(),
         imageAlt: z.string().default(""),
         description: z.string().optional(),
+        createdAt: z.coerce.date().optional(),
         tags: z.array(z.string()).default([]),
         featured: z.boolean().default(false),
         draft: z.boolean().default(false),

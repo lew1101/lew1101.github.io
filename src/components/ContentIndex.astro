@@ -2,6 +2,7 @@
 import { getCollection } from "astro:content";
 import ContentCard from "./ContentCard.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { compareNewestFirst } from "../lib/content-order";
 
 interface Props {
     collection: "projects" | "notes";
@@ -13,8 +14,10 @@ const description =
     collection === "projects"
         ? "Engineering projects by Kenneth Lew."
         : "Technical notes by Kenneth Lew.";
-const entries = (await getCollection(collection, ({ data }) => !data.draft)).sort((left, right) =>
-    left.id.localeCompare(right.id),
+const entries = (await getCollection(collection, ({ data }) => !data.draft)).sort(
+    (left, right) =>
+        compareNewestFirst(left.data.createdAt, right.data.createdAt) ||
+        left.id.localeCompare(right.id),
 );
 ---
 
