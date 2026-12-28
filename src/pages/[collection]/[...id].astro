@@ -69,6 +69,19 @@ const sectionTitle = entry.collection === "notes" ? "Notes" : "Projects";
         text-align: center;
     }
 
+    .content-body :global(:where(.katex-display)) {
+        overflow: auto hidden;
+        padding-block: 0.125em;
+    }
+
+    .content-body :global(:where(.katex-display > .katex)) {
+        min-inline-size: max-content;
+    }
+
+    .content-body :global(:where(.katex-display .katex-html:has(> .tag))) {
+        padding-inline: 2.5em;
+    }
+
     .content-body :global(:where(h1, h2, h3, h4, h5, h6)) {
         margin-block: 1.25em 0.5em;
         scroll-margin-top: 1.5rem;
