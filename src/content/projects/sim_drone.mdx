@@ -1,0 +1,192 @@
+---
+title: "Simulated Autonomous Drone"
+description: "A ROS 2 and Gazebo competition drone that follows waypoints, estimates its state, and reads clue boards in simulation."
+
+image: "../../assets/projects/sim-drone/frame-47.webp"
+imageAlt: "Drone camera views of competition clues alongside an overhead Gazebo view and the score table."
+
+tags:
+    [
+        "ROS 2",
+        "Gazebo",
+        "State Estimation",
+        "Trajectory Planning",
+        "Flight Control",
+        "Computer Vision",
+    ]
+featured: true
+links:
+    - label: Source code
+      url: https://github.com/lew1101/enph353-team12-2026
+      icon: github
+    - label: Course site
+      url: https://projectlab.engphys.ubc.ca/enph-353/
+      icon: link
+---
+
+import { Image } from "astro:assets";
+import PdfEmbed from "../../components/PdfEmbed.astro";
+
+import insDesign from "../../assets/projects/sim-drone/ins_design.webp";
+import trajectory from "../../assets/projects/sim-drone/trajectory_tracking.webp";
+import clueboardRect from "../../assets/projects/sim-drone/clueboard_rectification.webp";
+
+<div className="flex flex-wrap items-center gap-2" role="group" aria-label="Project technologies">
+    <a href="https://docs.ros.org/">
+        <img
+            src="https://img.shields.io/badge/ROS_2-Jazzy-22314E?style=flat-square&amp;logo=ros"
+            alt="ROS 2 Jazzy"
+            height="20"
+        />
+    </a>
+    <a href="https://gazebosim.org/home">
+        <img
+            src="https://img.shields.io/badge/Gazebo-Harmonic-FF6600?style=flat-square&amp;logo=gazebo"
+            alt="Gazebo Harmonic"
+            height="20"
+        />
+    </a>
+    <a href="https://opencv.org/">
+        <img
+            src="https://img.shields.io/badge/OpenCV-5C3EE8?style=flat-square&amp;logo=opencv&amp;logoColor=white"
+            alt="OpenCV"
+            height="20"
+        />
+    </a>
+    <a href="https://pytorch.org/">
+        <img
+            src="https://img.shields.io/badge/PyTorch-EE4C2C?style=flat-square&amp;logo=pytorch&amp;logoColor=white"
+            alt="PyTorch"
+            height="20"
+        />
+    </a>
+    <a href="https://web.casadi.org/">
+        <img
+            src="https://img.shields.io/badge/CasADi-F5F5F5?style=flat-square&amp;logo=data%3Aimage%2Fpng%3Bbase64%2CiVBORw0KGgoAAAANSUhEUgAAABAAAAAOBAMAAADUAYG5AAAAMFBMVEWdAACeAAAAAAChAAChAAAAAABvAAA5AABtAAD%2FAAAAAAACAAAAAAACAAAAAAAAAADQavrOAAAAEHRSTlNlIdSj46hIEj0BAVJuLY73WG4BLQAAAIlJREFUeNoBfgCB%2FwGqAGr2lppwAAIAAL8AAAMAAAGqAv%2F%2FIOMN8AIAHgMEEP3xAAQC4DTw0AD%2FEAIOADL8AAAA8wIQAPRQAAAA%2FwIgNG3AAAAA%2BQPzR%2F0o4AAAKwMQEwDy9wABPQTSS8XmCDJTHwCqsv%2FDAv9dqgNV%2FOr04R0fAAGqAAD3%2BRAAAB5RK32R%2BV3nAAAAAElFTkSuQmCC"
+            alt="CasADi"
+            height="20"
+        />
+    </a>
+</div>
+
+<video
+    className="mt-6 block h-auto w-full rounded-xl bg-black"
+    src="/assets/projects/sim-drone/comp-video.mp4"
+    width="1241"
+    height="720"
+    aria-label="Simulated drone competition video"
+    autoPlay
+    muted
+    playsInline
+    controls
+/>
+
+# Technical Experience
+
+**Estimation & Control:**
+
+- Error-state Kalman filtering and multi-sensor fusion.
+- Quaternion kinematics and Lie group methods.
+- Trajectory generation and rigid-body motion control.
+
+**Computer Vision & Machine Learning:**
+
+- Sparse optical flow using Shi-Tomasi and pyramidal Lucas-Kanade.
+- Feature matching, geometric detection, and perspective rectification.
+- CRNN-based text recognition with bidirectional LSTMs and CTC.
+
+**Robotics & Software:**
+
+- Robotic simulation and distributed software architecture with ROS 2 and Gazebo.
+- Symbolic differentiation and C code generation using CasADi.
+- Autonomous robotic system integration.
+
+# Project Overview
+
+ENPH 353 is a semester-long robotics course in UBC Engineering Physics in which teams develop autonomous robots using ROS 2 and Gazebo. The 2026 competition involved navigating a simulated environment and identifying text-based clues distributed throughout the course.
+
+Our approach focused on developing a fully autonomous 6-DOF drone, with particular emphasis on state estimation, motion control, and computer vision.
+
+Our entry achieved a max score of 57 points in 62 s, tying for the highest competition score.
+
+## State Estimation
+
+I developed an error-state Kalman filter (ESKF) to estimate the drone's position, velocity, and attitude by fusing IMU, LiDAR, and optical flow measurements.
+
+The system dynamics and measurement models were formulated symbolically in Python using **CasADi**, leveraging automatic differentiation and C code generation for integration into a C++ ROS 2 node. This involved working with quaternion kinematics, Lie group operations, covariance propagation, and nonlinear measurement models.
+
+A delayed fusion architecture inspired by PX4 was implemented to accommodate sensor latency while maintaining high-frequency state estimates.
+
+<figure>
+    <Image src={insDesign} alt="Inertial Navigation System (INS) design." />
+    <figcaption>Delayed error-state Kalman filter and fast output predictor.</figcaption>
+</figure>
+
+## Guidance & Control
+
+I implemented a trajectory planner that converts discrete waypoints into geometrically smoothed paths with acceleration-constrained motion profiles.
+
+Quaternion-based attitude reference models and model-based feedforward and feedback control were used to track the generated trajectories. Controller performance was evaluated in **Gazebo** under simulated wind disturbances.
+
+<figure>
+    <Image src={trajectory} alt="Summary of trajectory tracking performance." />
+    <figcaption>
+        Comparison of the planned trajectory and Gazebo ground truth over a representative flight.
+    </figcaption>
+</figure>
+
+## Computer Vision & ML
+
+Using **OpenCV**, I developed two computer vision pipelines:
+
+- A sparse optical flow pipeline combining Shi-Tomasi feature detection, pyramidal Lucas-Kanade tracking, and RANSAC.
+- A clueboard detection and perspective rectification pipeline incorporating SIFT, directional Sobel gradients, and Hough transforms.
+
+<figure>
+    <Image src={clueboardRect} alt="Clueboard Rectification Pipeline." />
+    <figcaption>
+        Clueboard detection and rectification pipeline using a front-facing camera image from
+        Gazebo: (a) Colour-based crest localization; (b) SIFT-RANSAC crest matching; (c) Initial
+        rectification and Sobel responses; (d) Hough line detection and border refinement; (e) Final
+        perspective rectification; (f) Grayscale text extraction..
+    </figcaption>
+</figure>
+
+For text recognition, I designed and trained a convolutional recurrent neural network (CRNN) in **PyTorch**, combining convolutional feature extraction, bidirectional LSTMs, and CTC loss.
+
+<figure>
+    <div
+        className="overflow-x-auto whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2"
+        role="region"
+        aria-label="Text recognition CRNN architecture table"
+        tabIndex={0}
+    >
+
+| Layer                      | Configuration    | Output Shape  | Parameters |
+| -------------------------- | ---------------- | ------------- | ---------: |
+| Input                      | Grayscale        | [1, 48, 144]  |          — |
+| Conv2D-BatchNorm-ReLU      | 32, 3 &times; 3  | [32, 48, 144] |        352 |
+| MaxPool                    | 2 &times; 2      | [32, 24, 72]  |          — |
+| Conv2D-BatchNorm-ReLU      | 64, 3 &times; 3  | [64, 24, 72]  |     18,560 |
+| MaxPool                    | 2 &times; 2      | [64, 12, 36]  |          — |
+| Conv2D-BatchNorm-ReLU      | 128, 3 &times; 3 | [128, 12, 36] |     73,984 |
+| AdaptiveAvgPool            | (4, None)        | [128, 4, 36]  |          — |
+| Reshape                    | —                | [36, 512]     |          — |
+| BiLSTM                     | 64 hidden units  | [36, 128]     |    295,936 |
+| Linear                     | 38 classes       | [36, 38]      |      4,902 |
+| Total trainable parameters |                  |               |    393,734 |
+| ONNX model size (FP32)     |                  |               |     1.6 MB |
+
+    </div>
+    <figcaption>Architecture of the text recognition CRNN.</figcaption>
+
+</figure>
+
+A synthetic data generation pipeline was developed to produce randomized text images with varying lighting and visual distortions. The trained network was exported to **ONNX** for deployment within the ROS 2 perception pipeline.
+
+# Full Report
+
+<PdfEmbed
+    src="/assets/projects/sim-drone/report.pdf"
+    title="Virtual Autonomous Drone project report"
+/>
