@@ -1,0 +1,227 @@
+---
+title: "Quaternions"
+description: "How quaternions represent 3D rotations, from axis-angle notation to the Hamilton product and rotation frames."
+
+tags: ["3D Rotations", "Linear Algebra", "Applied Mathematics"]
+featured: false
+---
+
+import { Image } from "astro:assets";
+
+# Why Quaternions?
+
+Roll, pitch, and yaw are easy to picture, but at certain orientations two of the rotation axes line up and two angle changes can describe the same motion. This is known as gimbal lock, and for a vehicle or a plane where safety and reliability is critical, something like this cannot happen.
+
+The solution to this is the unit quaternion, which describes orientation with four numbers and avoids that singularity.
+
+# How to Read a Quaternion
+
+A quaternion has a **scalar part** $a$ and a **vector part** $\mathbf u=(b,c,d)$. I'll use both the basis notation and the scalar-vector shorthand.
+
+$$
+q = a+b\hat i+c\hat j+d\hat k = (a,\mathbf u).
+$$
+
+For rotations we use **unit quaternions**, where $a^2+b^2+c^2+d^2=1$. A rotation through angle $\theta$ about a unit axis $\hat{\mathbf n}$ is represented by
+
+$$
+q = \left(\cos\frac{\theta}{2},\,\hat{\mathbf n}\sin\frac{\theta}{2}\right).
+$$
+
+The vector part points along the rotation axis when its sine factor is positive. In the quarter-turn above, $\hat{\mathbf n}=(0,0,1)$ and $\theta=\pi/2$, so the scalar part and the $z$ component are both $\sqrt{2}/2$. The $x$ and $y$ components are zero.
+
+## Definition
+
+The quaternions $\mathbb H$ form a real vector space with basis $\{1,\hat i,\hat j,\hat k\}$. As a vector space, $\mathbb H$ is $\mathbb R\times\mathbb R^3$.
+
+$$
+\mathbb H = \{a + b\hat i + c\hat j + d\hat k \mid a, b, c, d\in\mathbb{R}\}
+$$
+
+Multiplication is associative and is extended bilinearly over $\mathbb R$. The basis of $\mathbb H$ satisfies the following multiplicative identities:
+
+$$
+\hat i^2 = \hat j^2 = \hat k^2=\hat i\hat j\hat k = -1
+$$
+
+From the definition above, we can derive the following (notice the noncommutativity):
+
+$$
+\begin{gather*}
+\hat i\hat j = -\hat j\hat i = \hat k\\
+\hat j\hat k = -\hat k\hat j = \hat i\\
+\hat k\hat i = -\hat i\hat k = \hat j\\
+\end{gather*}
+$$
+
+This fully defines the quaternions.
+
+# Hamilton Product
+
+The Hamilton product, also known as the quaternion product, is the multiplication rule for two quaternions.
+
+Let $p = a + \mathbf{u}$ and $q = b + \mathbf{v}$, where:
+
+$$
+\mathbf{u} = u_x\hat i + u_y\hat j + u_z\hat k,\qquad \mathbf{v} = v_x\hat i + v_y\hat j + v_z\hat k
+$$
+
+By bilinearity:
+
+$$
+pq = ab + a\mathbf{v} + b\mathbf{u} + \mathbf{uv}
+$$
+
+Expanding the latter term, we get:
+
+$$
+\begin{align*}
+\mathbf{uv} &= (u_x\hat i + u_y\hat j + u_z\hat k)(v_x\hat i + v_y\hat j + v_z\hat k) \\
+&= -(u_xv_x+u_yv_y+u_zv_z) + (u_yv_z-u_zv_y)\hat i + (u_zv_x - u_xv_z)\hat j+(u_xv_y - u_yv_x)\hat k \\
+&= -\mathbf{u}\cdot\mathbf{v} + \mathbf{u}\times\mathbf{v}
+\end{align*}
+$$
+
+Therefore:
+
+$$
+\boxed{pq = \left(ab-\mathbf{u\cdot v}\,,\, a\mathbf{v} + b\mathbf{u}+\mathbf{u\times v}\right)}
+$$
+
+# Quaternion Operations
+
+Let $p = a + b\hat i+ c\hat j + d\hat k =(a, \mathbf{v})$ be a quaternion.
+
+## Quaternion Conjugate
+
+The quaternion conjugate of $p$ is obtained by negating the vector part
+
+$$
+p^* = (a, -\mathbf{v})
+$$
+
+Multiplying a quaternion by its conjugate yields its magnitude squared:
+
+$$
+pp^*=p^*p= a^2+b^2 +c^2+d^2=\lVert p\rVert^2
+$$
+
+## Quaternion Inverse
+
+The quaternion inverse of $p$ satisfies the following identity:
+
+$$
+pp^{-1} =p^{-1}p = 1
+$$
+
+Since $pp^* = p^*p = \lVert p\rVert^2$, we therefore have that:
+
+$$
+p^{-1} = \frac{p^*}{\lVert p\rVert^2}
+$$
+
+Therefore, if $p$ is unitary, the inverse and the conjugate are equal.
+
+## Quaternion Sandwich Product
+
+$$
+\mathbf{v'} =  q\mathbf{v} q^{-1}
+$$
+
+Suppose we have a vector $\mathbf v \in \mathbb R^3$ that is represented as a pure quaternion $v = (0, \mathbf{v})$.
+
+Let:
+
+$$
+\hat q(\theta, \mathbf{\hat n}) = \left(\cos\left(\frac\theta 2\right), \mathbf{\hat n}\sin\left(\frac\theta 2\right)\right)
+$$
+
+be a unit quaternion, where $\mathbf{\hat n}$ is the unit vector along the rotation axis, and $\theta$ is the rotation angle along that axis (following RHR conventions).
+
+We will now show that the sandwich product:
+
+$$
+\mathbf{v'} = \hat q\mathbf{v}\hat q^{-1} =\hat q\mathbf{v}\hat q^*
+$$
+
+rotates the vector $\mathbf{v}$ about the rotation axis $\mathbf{\hat n}$ with an angle of $\theta$.
+
+_Proof_:
+Let $c = \cos\frac\theta 2$ and $s=\sin\frac\theta 2$. Then $\hat q = (c, s\mathbf{\hat n})$. By the Hamilton product
+
+$$
+\begin{align*}
+\hat q v &= (c, s\mathbf{\hat n})(0, \mathbf{v}) \\
+&= (-s\mathbf{\hat n\cdot\mathbf{v}}, c\mathbf{v}+s\mathbf{\hat n}\times\mathbf{v})
+\end{align*}
+$$
+
+Right-multiplying the above by $\hat q^{-1} = \hat q^*$, we get that:
+
+$$
+\begin{align*}
+\hat q v \hat q^{-1} &= \hat q v \hat q^* \\
+&= (-s\mathbf{\hat n\cdot\mathbf{v}}, c\mathbf{v}+s\mathbf{\hat n}\times\mathbf{v})(c, -s\mathbf{\hat n}) \\
+&= (\underbrace{-sc(\mathbf{\hat n \cdot v})+sc(\mathbf{\hat n \cdot v})+s^2(\mathbf{\hat n \times v})\cdot \mathbf{\hat n}}_{=0}, s^2(\mathbf{\hat n\cdot v})\mathbf{\hat n} +c^2\mathbf{v}+sc(\mathbf{\hat n \times v})-(c\mathbf{v}+s\mathbf{\hat n}\times\mathbf{v})\times s\mathbf{\hat n}) \\
+&= (0, s^2(\mathbf{\hat n\cdot v})\mathbf{\hat n} +c^2\mathbf{v}+sc(\mathbf{\hat n \times v})-sc(\mathbf{v\times\hat n}) -s^2(\mathbf{\hat n\times v})\times \mathbf{\hat n})
+\end{align*}
+$$
+
+Notice that the scalar part of the above is zero, so it is a pure quaternion. Using the identities $\mathbf{a\times b} = -\mathbf{b \times a}$ and $(\mathbf{a \times b}) \times \mathbf{c} = \mathbf{b}(\mathbf{a \cdot c}) - \mathbf{a}(\mathbf{b\cdot c})$, we get:
+
+$$
+\begin{align*}
+\mathbf{v'} &= s^2(\mathbf{\hat n\cdot v})\mathbf{\hat n} +c^2\mathbf{v}+2sc(\mathbf{\hat n \times v}) -s^2(\mathbf{v}(\mathbf{\hat n\cdot\hat n})-\mathbf{\hat n}(\mathbf{v\cdot \hat n})) \\
+&= (c^2-s^2)\mathbf{v} +2sc(\mathbf{\hat n \times v})+2s^2(\mathbf{\hat n \cdot v})\mathbf{\hat n}
+\end{align*}
+$$
+
+Finally, applying the double angle identities, we get that:
+
+$$
+\mathbf{v'} = \mathbf{v}\cos\theta + (\mathbf{\hat n \times v})\sin\theta + \mathbf{\hat n}(\mathbf{\hat n\cdot v})(1-\cos\theta)
+$$
+
+We note that this is identically the Rodrigues' rotation formula.
+
+If you are not convinced, let us prove that this indeed does what it says. Take:
+
+$$
+\mathbf{v}_\Vert = \mathbf(\mathbf{\hat n\cdot v})\mathbf{\hat n}, \qquad \mathbf{v_\perp=v-v_\Vert}
+$$
+
+Then:
+
+$$
+\begin{align*}
+\mathbf{v'} &= \mathbf{v}\cos\theta + (\mathbf{\hat n \times v})\sin\theta + \mathbf{v_\Vert}(1-\cos\theta) \\
+&= \mathbf{v_\Vert+(v-v_\Vert)}\cos\theta+ (\mathbf{\hat n \times v})\sin\theta \\
+&= \mathbf{v_\Vert+v_\perp}\cos\theta+(\mathbf{\hat n\times (v_\Vert+v_\perp)})\sin\theta \\
+&=\mathbf{v_\Vert+v_\perp}\cos\theta+(\mathbf{\hat n\times v_\perp})\sin\theta
+\end{align*}
+$$
+
+Notice that $\mathbf{v_\Vert}$ remains unchanged by the operation. If $\mathbf{v}_\perp \neq 0$, then the unit vectors:
+
+$$
+\mathbf{\hat e_1} = \mathbf{\frac{v_\perp}{\lVert v_\perp \rVert}},\qquad \mathbf{\hat e_2} = \mathbf{\hat n\times \hat e_1}
+$$
+
+forms a orthonormal basis on the plane perpendicular to $\mathbf{\hat n}$. A rotation of $\theta$ on the vector $\mathbf{v_\perp}$ on this plane looks like:
+
+$$
+R_\mathbf{\hat n}(\theta)\mathbf{v_\perp} = \mathbf{v_\perp}(\mathbf{\hat e_1}\cos\theta+\mathbf{\hat e_2}\sin\theta)
+$$
+
+which is precisely a rotation of $\theta$ using RHR. Therefore the quaternion sandwich product indeed does rotation.
+
+Q.E.D.
+
+# Left-Multiply vs. Right-Multiply
+
+Let $q$ describe the vehicle's current orientation by mapping vectors from body coordinates to world coordinates. When you compose two rotations, the quaternion on the right acts on the vector first. Which side you put the added rotation on depends on the frame in which you express its axis.
+
+- **World-frame rotation.** Use $q'=\delta q_{\mathrm{world}}\,q$ when the added rotation is about an axis fixed in the world frame. First map the vector into world coordinates with $q$, then rotate it about that world axis.
+- **Body-frame rotation.** Use $q'=q\,\delta q_{\mathrm{body}}$ when the added rotation is about an axis attached to the vehicle. First rotate the vector in body coordinates, then use $q$ to map the result into world coordinates.
+
+**World → multiply on the left. Body → multiply on the right.**

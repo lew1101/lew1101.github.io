@@ -6,13 +6,65 @@ tags: ["State Estimation", "Sensor Fusion", "Probability", "Applied Mathematics"
 featured: false
 ---
 
+import { Image } from "astro:assets";
+import gaussianUpdate from "../../assets/notes/kalman-derivation/gaussian-update.webp";
+import kalman from "../../assets/notes/kalman-derivation/kalman.png";
+
+A while back, I was asked to design a Kalman filter for UBC Rocket's thrust-vectoring VTOL rocket. What got me interested was a simple question. When the model and the sensors disagree, how much should I trust each one? I wanted to understand where that decision comes from before implementing the filter, so I worked through the math from scratch.
+
 # Motivation
 
-A while back, I was tasked with designing a custom Kalman Filter for UBC Rocket's thrust-vectoring VTOL rocket. To make sure that the implementation was perfect, I decided that I would derive the math behind the Extended Kalman Filter from scratch.
+Suppose two independent measurements give you different estimates of the same quantity. Picture each estimate as a bell curve, with a narrower curve representing more confidence. To combine them, multiply their heights at each value of $x$, then rescale the result so the total area is one. This is also known as the normalization product, and the result is another Gaussian.
 
-# Nomenclature
+<figure className="mx-auto max-w-2xl">
+    <Image
+        src={gaussianUpdate}
+        alt="The product of two Gaussians is a Gaussian with a narrower covariance than either original distributions."
+    />
+    <figcaption>
+        The normalized product peaks between the two original curves, closer to the narrower one.
+    </figcaption>
+</figure>
 
-Suppose that we have a nonlinear system defined by:
+Let us consider two 1D Gaussian distributions. If the two distributions have means $\mu_1$ and $\mu_2$ and variances $\sigma_1^2$ and $\sigma_2^2$, we can write the combined mean and variance as:
+
+$$
+\begin{aligned}
+\mu_{\mathrm{new}} &= \frac{\mu_1\sigma_2^2+\mu_2\sigma_1^2}{\sigma_1^2+\sigma_2^2},\\
+\sigma_{\mathrm{new}}^2 &= \frac{1}{1/\sigma_1^2+1/\sigma_2^2}.
+\end{aligned}
+$$
+
+The estimate with the smaller variance gets more weight in the combined mean. The combined variance is smaller than either input variance, so even when the estimates have different centers, the resulting distribution is always tighter than both!
+
+That's the essence of the Kalman filter's **measurement update**. One curve comes from the prediction and the other comes from the new measurement. Combining them gives an estimate that accounts for how uncertain each one is.
+
+The filter repeats two steps as new measurements arrive.
+
+1. **Predict.** Use the model and the previous estimate to predict the current state and its uncertainty.
+2. **Update.** Use the new measurement to refine that prediction and its uncertainty.
+
+The extended Kalman filter (EKF) uses this same loop with nonlinear models. It approximates each model as linear near the current estimate to work out how uncertainty propagates.
+
+<figure className="mx-auto max-w-2xl">
+    <Image src={kalman} alt="Diagram explain Kalman Filter" />
+    <figcaption>
+        Diagram of the Kalman Filter, courtesy of
+        [angelyeo](https://angeloyeo.github.io/2021/04/07/Kalman_filter_en.html).
+    </figcaption>
+</figure>
+
+# How to Read the Notation
+
+The hat in $\hat{x}$ means we're looking at an estimate of the true state $x$. In $\hat{x}_{k|j}$, the index on the left is the time being estimated, and the index on the right is the latest measurement step included.
+
+- $\hat{x}_{k-1|k-1}$ is the previous estimate after incorporating the previous measurement.
+- $\hat{x}_{k|k-1}$ is the **prior** estimate at step $k$, before incorporating the new measurement.
+- $\hat{x}_{k|k}$ is the **posterior** estimate at step $k$, after incorporating the new measurement.
+
+The same subscripts carry over to the estimation error $\delta$ (true state minus estimate) and its covariance $P$ (how uncertain the estimate is).
+
+The derivation uses these two models.
 
 $$
 \begin{align*}
@@ -43,11 +95,9 @@ $$
 - $R\in\mathbb{R}^{n\times n}:$ measurement noise covariance
 - $P_k\in\mathbb{R}^{m\times m}:$ state estimation error covariance at step $k$.
 
-At each step, prediction takes the previous posterior estimate $\hat{x}_{k-1|k-1}$ to the current prior estimate $\hat{x}_{k|k-1}$. The measurement update then produces the current posterior estimate $\hat{x}_{k|k}$.
+# Derivation
 
 Important equations are boxed.
-
-# Derivation
 
 ## Prediction Step
 
@@ -88,13 +138,13 @@ $$
 \end{align*}
 $$
 
-Define $P_{k|k-1} := \operatorname{Cov}(\delta_{k|k-1})$. By Huygen's identity:
+Define $P_{k|k-1} := \operatorname{Cov}(\delta_{k|k-1})$. By Huygens' identity,
 
 $$
-P_{k|k} = \operatorname{Cov}(\delta_{k|k}) = \mathbb{E}[\delta_{k|k}\,\delta_{k|k}^\top] - \mathbb{E}[\delta_{k|k}]\,\mathbb{E}[\delta_{k|k}]^\top
+P_{k|k-1} = \operatorname{Cov}(\delta_{k|k-1}) = \mathbb{E}[\delta_{k|k-1}\,\delta_{k|k-1}^\top] - \mathbb{E}[\delta_{k|k-1}]\,\mathbb{E}[\delta_{k|k-1}]^\top
 $$
 
-For an unbiased estimator, $E[\delta_{k\mid k}]=0$, so:
+For an unbiased estimator, $\mathbb{E}[\delta_{k|k-1}]=0$. This simplifies the covariance to the second moment.
 
 $$
 \begin{align*}
@@ -129,15 +179,15 @@ $$
 
 ### 2. Predict measurement
 
-First, we predict the measurement we should get from the current prior state prediction, $x_{k|k-1}$ .
+First, we predict the measurement we expect from the prior state estimate $\hat{x}_{k|k-1}$.
 
 $$
-\boxed{\hat{z}_k:=h(\hat{x}_{k|k-1}, u_k)} \tag{4}
+\boxed{\hat{z}_k:=h(\hat{x}_{k|k-1})} \tag{4}
 $$
 
 ### 3. Calculate the innovation (measurement residual)
 
-We subtract the true measurement $z_k$ from the predicted measurement $\hat{z}_k$ to get the what is known as the "innovation" .
+We subtract the predicted measurement $\hat{z}_k$ from the sensor measurement $z_k$ to get the innovation.
 
 $$
 \boxed{y_k := z_k-\hat{z}_k} \tag{5}
@@ -150,7 +200,7 @@ A positive innovation indicates that the actual measurement is greater than the 
 $$
 \begin{align*}
 y_k &= z_k - \hat{z}_k \\
-&= h(x_k, u_k) + v_k - h(\hat{x}_{k|k-1}, u_k) \qquad\text{(using eq'n 1 and 4)} \tag{D}
+&= h(x_k) + v_k - h(\hat{x}_{k|k-1}) \qquad\text{(using eq'n 1 and 4)} \tag{D}
 \end{align*}
 $$
 
@@ -158,8 +208,8 @@ Linearize $h$ about $\hat{x}_{k|k-1}$:
 
 $$
 \begin{align*}
-h(x_k, u_k) &\approx h(\hat{x}_{k|k-1}, u_k) + \underbrace{\left.\frac{\partial h}{\partial x}\right|_{\hat{x}_{k|k-1}}}_{=:\,H_k}\underbrace{(x_{k}-\hat{x}_{k|k-1})}_{=\,\delta_{k|k-1}} \\
-&= h(\hat{x}_{k|k-1}, u_k) + H_k\,\delta_{k|k-1} \tag{E}
+h(x_k) &\approx h(\hat{x}_{k|k-1}) + \underbrace{\left.\frac{\partial h}{\partial x}\right|_{\hat{x}_{k|k-1}}}_{=:\,H_k}\underbrace{(x_{k}-\hat{x}_{k|k-1})}_{=\,\delta_{k|k-1}} \\
+&= h(\hat{x}_{k|k-1}) + H_k\,\delta_{k|k-1} \tag{E}
 \end{align*}
 $$
 
@@ -167,8 +217,8 @@ Therefore, combining equation D and E, we get:
 
 $$
 \begin{align*}
-y_k &= h(x_k, u_k) + v_k - h(\hat{x}_{k|k-1}, u_k) \\
-&\approx \cancel{h(\hat{x}_{k|k-1}, u_k)} + H_k\,\delta_{k|k-1} + v_k - \cancel{h(\hat{x}_{k|k-1}, u_k)} \\
+y_k &= h(x_k) + v_k - h(\hat{x}_{k|k-1}) \\
+&\approx \cancel{h(\hat{x}_{k|k-1})} + H_k\,\delta_{k|k-1} + v_k - \cancel{h(\hat{x}_{k|k-1})} \\
 &= H_k\,\delta_{k|k-1} + v_k \tag{F}
 \end{align*}
 $$
@@ -214,7 +264,7 @@ $$
 
 where $K_k$ is the Kalman gain. The Kalman gain determines how much the filter changes its predicted state in response to the innovation.
 
-We aim to find the Kalman gain which minimizes the _expected squared posterior estimation error_ $\delta_{k|k} := x_k - \hat{x}_{k|k}$. For an unbiased estimator, $E[\delta_{k\mid k}]=0$ so the posterior estimation-error covariance is equal to the mean-square-error matrix:
+Let $\delta_{k|k} := x_k - \hat{x}_{k|k}$ be the posterior estimation error. We choose the Kalman gain to minimize its _expected squared norm_. For an unbiased estimator, $\mathbb{E}[\delta_{k|k}]=0$, so the posterior estimation-error covariance equals the mean-square-error matrix.
 
 $$
 P_{k|k}=E[\delta_{k|k}\,\delta_{k| k}^{\top}]
@@ -224,7 +274,7 @@ Furthermore, $E[|\delta_{k|k}|^2]=\operatorname{tr}(P_{k|k})$. Therefore, minimi
 
 For a linear system with Gaussian, correctly modelled noise, this solution is optimal. For an EKF, it is only locally approximately optimal because the nonlinear models have been linearized.
 
-Combining equation F and G, we get:
+Combining equations (F) and (7) gives
 
 $$
 \hat{x}_{k|k}=\hat{x}_{k|k-1}+K_k\,(H_k\,\delta_{k|k-1}+v_k)
@@ -243,9 +293,9 @@ $$
 \end{align*}
 $$
 
-Using the above, we aim to derive an expression which expressed the posterior covariance $P_{k|k} := \operatorname{Cov}(\delta_{k|k})$ in terms of an arbitrary gain $K_k$. We then choose $k_k$ to minimize the resulting expected squared error.
+We can now express the posterior covariance $P_{k|k} := \operatorname{Cov}(\delta_{k|k})$ in terms of an arbitrary gain $K_k$. We then choose $K_k$ to minimize the resulting expected squared error.
 
-Assuming that the estimator is assumed to be unbiased, Huygen's identity gives us that:
+For an unbiased estimator, Huygens' identity gives
 
 $$
 \begin{align*}
@@ -256,7 +306,7 @@ P_{k|k} &= \mathbb{E}\left[\delta_{k|k}\delta_{k|k}^\top\right] \\
 \end{align*}
 $$
 
-Assuming that the measurement noise $v_k$ and the prediction error $\delta_{k|k}$ is uncorrelated, so:
+The cross terms vanish if the measurement noise $v_k$ and the prior prediction error $\delta_{k|k-1}$ are uncorrelated.
 
 $$
 \begin{gather*}
@@ -275,7 +325,7 @@ $$
 \therefore \quad \boxed{P_{k|k}= (I-K_k\,H_k)\,P_{k|k-1}\,(I-K_k\,H_k)^\top + K_k\,R_k\,K_k^\top} \tag{8a}
 $$
 
-This form is of the state-estimation covariance update is known as **Joseph form**. There is a simpler, sometimes known as the **simplified covariance update**.
+This covariance update is known as the **Joseph form**. With the optimal Kalman gain, it reduces to the **simplified covariance update** derived in Appendix A.
 
 $$
 \boxed{P_{k|k}=(I-K_k\,H_k)\,P_{k|k-1}} \tag{8b}
@@ -283,7 +333,7 @@ $$
 
 ### 6. Find the Kalman gain
 
-Expanding equation 8, we get:
+Expanding equation (8a) gives
 
 $$
 \begin{align*}
@@ -301,7 +351,7 @@ $$
 Therefore:
 
 $$
-K_k^*= \underset{K_k}{\arg\min}\;\operatorname{tr}\!\left(P_{k|k}(K_k)\right)
+K_k^*= \underset{K_k}{\arg\min}\;\operatorname{tr}\!\left(P_{k|k}\right)
 $$
 
 For brevity, the following identities will be used without proof in the derivation:
@@ -309,8 +359,8 @@ For brevity, the following identities will be used without proof in the derivati
 a. $\operatorname{tr}(A)=\operatorname{tr}(A^\top)$\
 b. $\operatorname{tr}(AB)=\operatorname{tr}(BA)$\
 c. $\frac{\partial}{\partial X}\!\left(\operatorname{tr}(XA)\right) = A^\top$\
-d. $\frac{\partial}{\partial X}\!\left(\operatorname{tr}(XAX^\top)\right) = 2XA \qquad$ for symmetrical A.\
-e. $A=A^\top\qquad$ for symmetrical A
+d. $\frac{\partial}{\partial X}\!\left(\operatorname{tr}(XAX^\top)\right) = 2XA,$ for symmetrical A.\
+e. $A=A^\top,$ for symmetrical A
 
 Now the fun begins. Taking the traces of both sides of equation H, we get that:
 
@@ -343,7 +393,7 @@ $$
 \end{gather*}
 $$
 
-Note the matrix inverse on $S_k$. In general, we avoid directly computing the inverse because it is less numerically stable and also requires more compute. Instead, we can exploit the positive semi-definiteness of $S_k$ and use **Cholesky factorization** to find $K_k$ directly. CMSIS-DSP has implementations of Cholesky which make it very easy to find $L$.
+Note the matrix inverse on $S_k$. In general, we avoid directly computing the inverse because it is less numerically stable and also requires more compute. When $S_k$ is positive definite, we can use **Cholesky factorization** to find $K_k$ directly. CMSIS-DSP has implementations of Cholesky which make it very easy to find $L$.
 
 ### 7. Update the state prediction
 
@@ -376,7 +426,7 @@ Substituting equation K into equation J:
 
 $$
 \begin{gather*}
-\therefore \quad P_{k|k} = P_{k|k-1}-K_k\,H_k\,P_{k|k-1}-\cancel{P_{k|k-1}\,H_k^\top\,K_k^\top}+\cancel{P_{k|k-1}H_k\,K_k^\top} \\
+\therefore \quad P_{k|k} = P_{k|k-1}-K_k\,H_k\,P_{k|k-1}-\cancel{P_{k|k-1}\,H_k^\top\,K_k^\top}+\cancel{P_{k|k-1}\,H_k^\top\,K_k^\top} \\
 \boxed{P_{k|k} = (I-K_k\,H_k)\,P_{k|k-1}}
 \end{gather*}
 $$
