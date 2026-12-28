@@ -13,7 +13,7 @@ const description =
     collection === "projects"
         ? "Engineering projects by Kenneth Lew."
         : "Technical notes by Kenneth Lew.";
-const entries = (await getCollection(collection)).sort((left, right) =>
+const entries = (await getCollection(collection, ({ data }) => !data.draft)).sort((left, right) =>
     left.id.localeCompare(right.id),
 );
 ---
@@ -24,7 +24,7 @@ const entries = (await getCollection(collection)).sort((left, right) =>
             {title}
         </h1>
         {entries.length > 0 ? (
-            <ul class="grid gap-5 sm:gap-6" role="list">
+            <ul class="grid gap-3 sm:gap-4" role="list">
                 {entries.map((entry, index) => (
                     <li>
                         <ContentCard

@@ -5,8 +5,8 @@ import BaseLayout from "./BaseLayout.astro";
 const { frontmatter } = Astro.props;
 ---
 
-<BaseLayout title={frontmatter.title} description={frontmatter.description}>
-    <article>
+<BaseLayout title={frontmatter.title} description={frontmatter.description} showNavbar={false}>
+    <article class="mt-4 sm:mt-8">
         <slot />
     </article>
 </BaseLayout>

@@ -2,13 +2,15 @@
 import { getCollection, render } from "astro:content";
 import type { CollectionEntry } from "astro:content";
 
+import ArticleContents from "../../components/ArticleContents.astro";
 import ArticleLayout from "../../layouts/ArticleLayout.astro";
 
 export async function getStaticPaths() {
     const [projects, notes] = await Promise.all([
-        getCollection("projects"),
-        getCollection("notes"),
+        getCollection("projects", ({ data }) => !data.draft),
+        getCollection("notes", ({ data }) => !data.draft),
     ]);
+
     return [...projects, ...notes].map((entry) => ({
         params: { collection: entry.collection, id: entry.id },
         props: { entry },
@@ -20,24 +22,31 @@ interface Props {
 }
 
 const { entry } = Astro.props;
-const { Content } = await render(entry);
+const { Content, headings } = await render(entry);
 
-const { title, description, image, imageAlt } = entry.data;
+const {
+    title,
+    // description,
+    // image,
+    // imageAlt,
+} = entry.data;
 
-const imageSrc = typeof image === "string" ? image : image?.src;
+// const imageSrc = typeof image === "string" ? image : image?.src;
 const sectionTitle = entry.collection === "notes" ? "Notes" : "Projects";
 ---
 
 <ArticleLayout frontmatter={entry.data}>
-    <div class="mx-auto max-w-3xl py-2 sm:py-6">
+    <div class="relative mx-auto max-w-[50rem] py-2 sm:py-6">
         <a
-            class="text-sm font-medium text-base-content/75 hover:underline focus-visible:underline"
+            class="text-lg font-bold text-base-content/75 hover:underline focus-visible:underline"
             href={`/${entry.collection}`}
         >
-            <span aria-hidden="true">←</span> {sectionTitle}
+            <span aria-hidden="true">←</span> Back to {sectionTitle}
         </a>
-        <h1 class="mt-4 text-4xl font-black tracking-tight sm:text-5xl">{title}</h1>
-        {description && (
+        <h1 class="mt-4 text-[2.5rem] leading-tight font-black tracking-tight wrap-anywhere sm:text-5xl">
+            {title}
+        </h1>
+        <!-- {description && (
             <p class="mt-3 text-lg leading-relaxed text-base-content/75">{description}</p>
         )}
         {imageSrc && (
@@ -49,8 +58,9 @@ const sectionTitle = entry.collection === "notes" ? "Notes" : "Projects";
                 height={typeof image === "string" ? undefined : image?.height}
                 decoding="async"
             />
-        )}
-        <div class="content-body mt-8 leading-relaxed">
+        )} -->
+        <ArticleContents headings={headings} />
+        <div class="content-body mt-8 text-lg leading-relaxed">
             <Content />
         </div>
     </div>
@@ -61,22 +71,42 @@ const sectionTitle = entry.collection === "notes" ? "Notes" : "Projects";
         margin-block: 1rem;
     }
 
-    .content-body :global(:where(h2, h3, h4, h5, h6)) {
-        margin-block: 1.75em 0.5em;
+    .content-body :global(:where(h1, h2, h3, h4, h5, h6)) {
+        margin-block: 1.25em 0.5em;
+        scroll-margin-top: 1.5rem;
         font-weight: 700;
         line-height: 1.25;
+        overflow-wrap: anywhere;
     }
 
+    .content-body :global(:where(h1)) {
+        font-size: clamp(1.75rem, 3vw, 1.875rem);
+        font-weight: 800;
+        padding-block-end: 0.35em;
+        border-block-end: 1px solid var(--color-base-300);
+    }
     .content-body :global(:where(h2)) {
         font-size: 1.5rem;
     }
     .content-body :global(:where(h3)) {
+        font-size: 1.375rem;
+    }
+    .content-body :global(:where(h4)) {
+        font-size: 1.3125rem;
+    }
+    .content-body :global(:where(h5)) {
         font-size: 1.25rem;
+    }
+    .content-body :global(:where(h6)) {
+        font-size: 1.1875rem;
     }
     .content-body :global(:where(a)) {
         text-decoration: underline;
     }
     .content-body :global(:where(ul, ol)) {
+        padding-inline-start: clamp(2rem, 4vw, 3rem);
+    }
+    .content-body :global(:where(li ul, li ol)) {
         padding-inline-start: 1.5rem;
     }
     .content-body :global(:where(ul)) {

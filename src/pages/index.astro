@@ -6,8 +6,8 @@ import JuliaSet from "../components/JuliaSet.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 
 const [projects, notes] = await Promise.all([
-    getCollection("projects", ({ data }) => data.featured),
-    getCollection("notes", ({ data }) => data.featured),
+    getCollection("projects", ({ data }) => data.featured && !data.draft),
+    getCollection("notes", ({ data }) => data.featured && !data.draft),
 ]);
 
 const highlights = [...projects, ...notes]
@@ -74,10 +74,10 @@ const highlights = [...projects, ...notes]
             </svg>
         </a>
     </section>
-    <div class="mx-auto max-w-5xl px-5 sm:px-8">
+    <div class="site-container">
         <section
             id="showcase"
-            class="mx-auto max-w-4xl border-t border-base-300 py-12 sm:py-16"
+            class="border-t border-base-300 py-12 sm:py-16"
             aria-labelledby="showcase-heading"
         >
             <h2
@@ -87,13 +87,14 @@ const highlights = [...projects, ...notes]
                 Showcase
             </h2>
             {highlights.length > 0 ? (
-                <ul class="grid gap-5 sm:gap-6" role="list">
+                <ul class="grid gap-2.5 sm:gap-3 lg:grid-cols-2" role="list">
                     {highlights.map((entry) => (
-                        <li>
+                        <li class="grid">
                             <ContentCard
                                 {...entry.data}
                                 href={`/${entry.collection}/${entry.id}`}
                                 kind={entry.collection === "projects" ? "Project" : "Note"}
+                                compact
                             />
                         </li>
                     ))}

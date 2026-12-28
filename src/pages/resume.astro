@@ -1,0 +1,14 @@
+---
+import PdfEmbed from "../components/PdfEmbed.astro";
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+const resumeUrl = "/assets/resume.pdf";
+---
+
+<BaseLayout
+    title="Resume"
+    description="View or download Kenneth Lew's résumé as a PDF."
+    fillViewport
+>
+    <PdfEmbed src={resumeUrl} title="Kenneth Lew's résumé" fillViewport />
+</BaseLayout>

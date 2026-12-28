@@ -1,0 +1,184 @@
+---
+interface Props {
+    src: string;
+    title: string;
+    fillViewport?: boolean;
+}
+
+const { src, title, fillViewport = false } = Astro.props;
+---
+
+<div
+    data-pdf-embed={src}
+    data-pdf-eager={fillViewport ? "true" : undefined}
+    class:list={[
+        "flex min-h-0 w-full flex-col gap-2",
+        fillViewport && "mx-auto max-w-[1100px] flex-1 pt-6 sm:w-[94vw]",
+    ]}
+>
+    <div class="flex shrink-0 items-center justify-end gap-2 px-3 sm:px-0">
+        <a class="btn btn-ghost btn-md" href={src} download>
+            Download PDF
+        </a>
+        <a
+            class="btn btn-circle btn-ghost btn-md"
+            href={src}
+            target="_blank"
+            rel="noopener"
+            aria-label="Open PDF in new tab"
+            title="Open in new tab"
+        >
+            <svg
+                class="size-5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+            >
+                <path d="M13 5h6v6m0-6-9 9m8-1v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+            </svg>
+        </a>
+    </div>
+    <div
+        class:list={[
+            "relative min-h-0 overflow-hidden rounded-lg shadow-xs",
+            fillViewport ? "flex-1" : "h-[min(75svh,52rem)]",
+        ]}
+    >
+        <p class="pdf-status" data-pdf-status role="status" hidden></p>
+        <noscript>
+            <p class="pdf-status">Use Open in new tab to view the PDF.</p>
+        </noscript>
+        <div
+            class="pdf-scroll-area"
+            data-pdf-preview
+            role="region"
+            aria-label={`${title} (PDF)`}
+            tabindex="0"
+            hidden
+        >
+            <div class="pdfViewer"></div>
+        </div>
+    </div>
+</div>
+
+<style>
+    a.btn {
+        text-decoration: none;
+    }
+
+    .pdf-status {
+        margin: 0;
+        padding: 1rem;
+        font:
+            0.875rem system-ui,
+            sans-serif;
+    }
+
+    .pdf-scroll-area {
+        position: absolute;
+        inset: 0;
+        overflow: hidden auto;
+        scrollbar-gutter: stable;
+    }
+
+    /* PDF.js supplies its own default color scheme. Honor the site's explicit theme. */
+    :global(html[data-theme="light"]) {
+        color-scheme: light;
+    }
+
+    :global(html[data-theme="dark"]) {
+        color-scheme: dark;
+    }
+</style>
+
+<script>
+    import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+
+    async function mountPdf(embed: HTMLElement) {
+        const url = embed.dataset.pdfEmbed;
+        const container = embed.querySelector<HTMLDivElement>("[data-pdf-preview]");
+        const status = embed.querySelector<HTMLElement>("[data-pdf-status]");
+        if (!url || !container || !status) return;
+
+        status.textContent = "Loading PDF…";
+        status.hidden = false;
+
+        const showError = () => {
+            container.hidden = true;
+            status.textContent = "The preview couldn’t load. Use Open in new tab to view the PDF.";
+        };
+
+        try {
+            const { getDocument, GlobalWorkerOptions } = await import("pdfjs-dist");
+            GlobalWorkerOptions.workerSrc = workerUrl;
+
+            const [pdf, { EventBus, LinkTarget, PDFLinkService, PDFViewer }] = await Promise.all([
+                getDocument({ url }).promise,
+                import("pdfjs-dist/web/pdf_viewer.mjs"),
+                import("pdfjs-dist/web/pdf_viewer.css"),
+            ]);
+
+            const eventBus = new EventBus();
+            const linkService = new PDFLinkService({
+                eventBus,
+                externalLinkTarget: LinkTarget.BLANK,
+            });
+
+            const viewer = new PDFViewer({
+                container,
+                eventBus,
+                linkService,
+                removePageBorders: true,
+            });
+
+            const fitToWidth = () => {
+                viewer.currentScaleValue = "page-width";
+            };
+
+            eventBus.on("pagesinit", () => {
+                fitToWidth();
+                new ResizeObserver(fitToWidth).observe(container);
+            });
+
+            eventBus.on(
+                "pagerendered",
+                ({ error }: { error: unknown }) => {
+                    if (error) showError();
+                    else status.hidden = true;
+                },
+                { once: true },
+            );
+
+            linkService.setViewer(viewer);
+            linkService.setDocument(pdf);
+            container.hidden = false;
+            viewer.setDocument(pdf);
+        } catch (error) {
+            showError();
+            console.error("PDF preview failed to load", error);
+        }
+    }
+
+    const observer =
+        "IntersectionObserver" in window
+            ? new IntersectionObserver(
+                  (entries) => {
+                      for (const entry of entries) {
+                          if (!entry.isIntersecting) continue;
+                          observer?.unobserve(entry.target);
+                          void mountPdf(entry.target as HTMLElement);
+                      }
+                  },
+                  { rootMargin: "300px" },
+              )
+            : null;
+
+    for (const embed of document.querySelectorAll<HTMLElement>("[data-pdf-embed]")) {
+        if (embed.dataset.pdfEager || !observer) void mountPdf(embed);
+        else observer.observe(embed);
+    }
+</script>

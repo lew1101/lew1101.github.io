@@ -8,9 +8,16 @@ interface Props {
     description?: string;
     fillViewport?: boolean;
     landing?: boolean;
+    showNavbar?: boolean;
 }
 
-const { title, description, fillViewport = false, landing = false } = Astro.props;
+const {
+    title,
+    description,
+    fillViewport = false,
+    landing = false,
+    showNavbar = true,
+} = Astro.props;
 ---
 
 <!doctype html>
@@ -44,7 +51,7 @@ const { title, description, fillViewport = false, landing = false } = Astro.prop
             fillViewport ? "h-dvh" : "min-h-screen",
         ]}
     >
-        <NavBar landing={landing} />
+        {showNavbar && <NavBar landing={landing} />}
         <main
             class:list={[
                 fillViewport ? "flex min-h-0 flex-1 flex-col" : "w-full flex-1",

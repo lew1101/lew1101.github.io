@@ -1,0 +1,66 @@
+---
+import type { MarkdownHeading } from "astro";
+
+interface Props {
+    headings: MarkdownHeading[];
+}
+
+interface Section {
+    heading: MarkdownHeading;
+    children: MarkdownHeading[];
+}
+
+const { headings } = Astro.props;
+const sectionDepth = headings.reduce((depth, heading) => Math.min(depth, heading.depth), 6);
+const sections: Section[] = [];
+let parent: Section | undefined;
+
+for (const heading of headings) {
+    if (heading.depth === sectionDepth) {
+        parent = { heading, children: [] };
+        sections.push(parent);
+    } else if (heading.depth === sectionDepth + 1) {
+        if (parent) parent.children.push(heading);
+        else sections.push({ heading, children: [] });
+    }
+}
+---
+
+{sections.length > 0 && (
+    <div class="my-6 xl:absolute xl:inset-y-0 xl:left-[calc(50%_-_50vw_+_2rem)] xl:my-0 xl:w-36">
+        <nav
+            aria-labelledby="article-contents-title"
+            class="text-xs text-base-content/65 xl:sticky xl:top-[38svh] xl:max-h-[56svh] xl:overflow-y-auto xl:text-[0.6875rem]"
+        >
+            <p id="article-contents-title" class="mb-2 text-sm font-semibold xl:sr-only">
+                On this page
+            </p>
+            <ul class="divide-y divide-base-300/60 border-b border-base-300/60" role="list">
+                {sections.map(({ heading, children }) => (
+                    <li>
+                        <a
+                            class="block py-2 font-medium tracking-wide wrap-anywhere uppercase hover:text-base-content focus-visible:outline-2 focus-visible:-outline-offset-2 xl:py-1.5"
+                            href={`#${encodeURIComponent(heading.slug)}`}
+                        >
+                            {heading.text}
+                        </a>
+                        {children.length > 0 && (
+                            <ul class="mb-2 ml-1 border-l border-base-300/60" role="list">
+                                {children.map((child) => (
+                                    <li>
+                                        <a
+                                            class="block py-1 pl-3 wrap-anywhere hover:text-base-content focus-visible:outline-2 focus-visible:-outline-offset-2 xl:py-0.5"
+                                            href={`#${encodeURIComponent(child.slug)}`}
+                                        >
+                                            {child.text}
+                                        </a>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </li>
+                ))}
+            </ul>
+        </nav>
+    </div>
+)}
