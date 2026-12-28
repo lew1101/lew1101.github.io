@@ -2,7 +2,7 @@
 
 Personal portfolio built with Astro and Typescript.
 
-[Visit Website ↗](lew1101.github.io)
+[Visit Website ↗](https://lew1101.github.io)
 
 ---
 
