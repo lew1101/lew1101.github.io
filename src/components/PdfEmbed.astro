@@ -1,4 +1,6 @@
 ---
+import Icon from "./Icon.astro";
+
 interface Props {
     src: string;
     title: string;
@@ -13,7 +15,7 @@ const { src, title, fillViewport = false } = Astro.props;
     data-pdf-eager={fillViewport ? "true" : undefined}
     class:list={[
         "flex min-h-0 w-full flex-col gap-2",
-        fillViewport && "mx-auto max-w-[1100px] flex-1 pt-6 sm:w-[94vw]",
+        fillViewport && "mx-auto max-w-[1100px] flex-1 pt-2 sm:w-[94vw]",
     ]}
 >
     <div class="flex shrink-0 items-center justify-end gap-2 px-3 sm:px-0">
@@ -28,24 +30,13 @@ const { src, title, fillViewport = false } = Astro.props;
             aria-label="Open PDF in new tab"
             title="Open in new tab"
         >
-            <svg
-                class="size-5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.75"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-            >
-                <path d="M13 5h6v6m0-6-9 9m8-1v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
-            </svg>
+            <Icon name="external-link" class="size-5" />
         </a>
     </div>
     <div
         class:list={[
             "relative min-h-0 overflow-hidden rounded-lg shadow-xs",
-            fillViewport ? "flex-1" : "h-[min(75svh,52rem)]",
+            fillViewport ? "flex-1" : "h-[min(80svh,55rem)]",
         ]}
     >
         <p class="pdf-status" data-pdf-status role="status" hidden></p>
@@ -62,6 +53,12 @@ const { src, title, fillViewport = false } = Astro.props;
         >
             <div class="pdfViewer"></div>
         </div>
+        <iframe
+            class="absolute inset-0 size-full border-0"
+            data-pdf-native-preview
+            title={`${title} (PDF)`}
+            hidden
+        ></iframe>
     </div>
 </div>
 
@@ -96,30 +93,43 @@ const { src, title, fillViewport = false } = Astro.props;
 </style>
 
 <script>
-    import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+    import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 
     async function mountPdf(embed: HTMLElement) {
         const url = embed.dataset.pdfEmbed;
         const container = embed.querySelector<HTMLDivElement>("[data-pdf-preview]");
+        const nativePreview = embed.querySelector<HTMLIFrameElement>("[data-pdf-native-preview]");
         const status = embed.querySelector<HTMLElement>("[data-pdf-status]");
         if (!url || !container || !status) return;
 
         status.textContent = "Loading PDF…";
         status.hidden = false;
 
-        const showError = () => {
+        const showFallback = () => {
             container.hidden = true;
+            if (nativePreview && navigator.pdfViewerEnabled) {
+                nativePreview.src = url;
+                nativePreview.hidden = false;
+                status.hidden = true;
+                return;
+            }
             status.textContent = "The preview couldn’t load. Use Open in new tab to view the PDF.";
         };
 
+        if (typeof Promise.withResolvers !== "function") {
+            showFallback();
+            return;
+        }
+
         try {
-            const { getDocument, GlobalWorkerOptions } = await import("pdfjs-dist");
+            const { getDocument, GlobalWorkerOptions } =
+                await import("pdfjs-dist/legacy/build/pdf.mjs");
             GlobalWorkerOptions.workerSrc = workerUrl;
 
             const [pdf, { EventBus, LinkTarget, PDFLinkService, PDFViewer }] = await Promise.all([
                 getDocument({ url }).promise,
-                import("pdfjs-dist/web/pdf_viewer.mjs"),
-                import("pdfjs-dist/web/pdf_viewer.css"),
+                import("pdfjs-dist/legacy/web/pdf_viewer.mjs"),
+                import("pdfjs-dist/legacy/web/pdf_viewer.css"),
             ]);
 
             const eventBus = new EventBus();
@@ -147,7 +157,7 @@ const { src, title, fillViewport = false } = Astro.props;
             eventBus.on(
                 "pagerendered",
                 ({ error }: { error: unknown }) => {
-                    if (error) showError();
+                    if (error) showFallback();
                     else status.hidden = true;
                 },
                 { once: true },
@@ -158,7 +168,7 @@ const { src, title, fillViewport = false } = Astro.props;
             container.hidden = false;
             viewer.setDocument(pdf);
         } catch (error) {
-            showError();
+            showFallback();
             console.error("PDF preview failed to load", error);
         }
     }

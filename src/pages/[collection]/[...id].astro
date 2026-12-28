@@ -24,29 +24,20 @@ interface Props {
 const { entry } = Astro.props;
 const { Content, headings } = await render(entry);
 
-const {
-    title,
-    // description,
-    // image,
-    // imageAlt,
-} = entry.data;
-
+// const { description, image, imageAlt } = entry.data;
 // const imageSrc = typeof image === "string" ? image : image?.src;
 const sectionTitle = entry.collection === "notes" ? "Notes" : "Projects";
 ---
 
 <ArticleLayout frontmatter={entry.data}>
-    <div class="relative mx-auto max-w-[50rem] py-2 sm:py-6">
-        <a
-            class="text-lg font-bold text-base-content/75 hover:underline focus-visible:underline"
-            href={`/${entry.collection}`}
-        >
-            <span aria-hidden="true">←</span> Back to {sectionTitle}
-        </a>
-        <h1 class="mt-4 text-[2.5rem] leading-tight font-black tracking-tight wrap-anywhere sm:text-5xl">
-            {title}
-        </h1>
-        <!-- {description && (
+    <a
+        slot="back"
+        class="text-lg font-bold text-base-content/75 hover:underline focus-visible:underline"
+        href={`/${entry.collection}`}
+    >
+        <span aria-hidden="true">←</span> Back to {sectionTitle}
+    </a>
+    <!-- {description && (
             <p class="mt-3 text-lg leading-relaxed text-base-content/75">{description}</p>
         )}
         {imageSrc && (
@@ -59,16 +50,23 @@ const sectionTitle = entry.collection === "notes" ? "Notes" : "Projects";
                 decoding="async"
             />
         )} -->
-        <ArticleContents headings={headings} />
-        <div class="content-body mt-8 text-lg leading-relaxed">
-            <Content />
-        </div>
+    <ArticleContents headings={headings} />
+    <div class="content-body mt-8 text-lg leading-relaxed">
+        <Content />
     </div>
 </ArticleLayout>
 
 <style>
     .content-body :global(:where(p, ul, ol, blockquote, pre, figure, .katex-display)) {
         margin-block: 1rem;
+    }
+
+    .content-body :global(:where(figcaption)) {
+        margin-block-start: 0.5rem;
+        color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+        font-size: 0.875rem;
+        line-height: 1.5;
+        text-align: center;
     }
 
     .content-body :global(:where(h1, h2, h3, h4, h5, h6)) {
@@ -103,6 +101,9 @@ const sectionTitle = entry.collection === "notes" ? "Notes" : "Projects";
     .content-body :global(:where(a)) {
         text-decoration: underline;
     }
+    .content-body :global(:where(strong)) {
+        color: light-dark(#1d4ed8, #79adf8);
+    }
     .content-body :global(:where(ul, ol)) {
         padding-inline-start: clamp(2rem, 4vw, 3rem);
     }
@@ -119,6 +120,30 @@ const sectionTitle = entry.collection === "notes" ? "Notes" : "Projects";
     .content-body :global(:where(blockquote)) {
         border-inline-start: 2px solid var(--color-base-300);
         padding-inline-start: 1rem;
+    }
+
+    .content-body :global(:where(table)) {
+        min-inline-size: min(100%, 26rem);
+        max-inline-size: 100%;
+        margin-block: 1rem 1.5rem;
+        margin-inline: auto;
+        border-collapse: collapse;
+        font-size: 1rem;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.5;
+    }
+
+    .content-body :global(:where(th, td)) {
+        padding: 0.55rem 0.875rem;
+        border-block-end: 1px solid var(--color-base-300);
+        text-align: start;
+        vertical-align: top;
+        overflow-wrap: anywhere;
+    }
+
+    .content-body :global(:where(th)) {
+        background-color: var(--color-base-200);
+        font-weight: 600;
     }
 
     .content-body :global(:where(pre)) {

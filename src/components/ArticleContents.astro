@@ -27,29 +27,30 @@ for (const heading of headings) {
 ---
 
 {sections.length > 0 && (
-    <div class="my-6 xl:absolute xl:inset-y-0 xl:left-[calc(50%_-_50vw_+_2rem)] xl:my-0 xl:w-36">
+    <div class="my-6 xl:absolute xl:inset-y-0 xl:left-[calc(50%_-_50vw_+_2rem)] xl:my-0 xl:w-42">
         <nav
+            data-article-contents
             aria-labelledby="article-contents-title"
-            class="text-xs text-base-content/65 xl:sticky xl:top-[38svh] xl:max-h-[56svh] xl:overflow-y-auto xl:text-[0.6875rem]"
+            class="text-base-content/75 xl:sticky xl:top-[38svh] xl:max-h-[56svh] xl:overflow-y-auto"
         >
             <p id="article-contents-title" class="mb-2 text-sm font-semibold xl:sr-only">
                 On this page
             </p>
-            <ul class="divide-y divide-base-300/60 border-b border-base-300/60" role="list">
+            <ul class="grid gap-1.5 uppercase" role="list">
                 {sections.map(({ heading, children }) => (
                     <li>
                         <a
-                            class="block py-2 font-medium tracking-wide wrap-anywhere uppercase hover:text-base-content focus-visible:outline-2 focus-visible:-outline-offset-2 xl:py-1.5"
+                            class="relative block py-1.5 ps-2 text-xs leading-snug font-semibold tracking-wide wrap-anywhere hover:text-base-content focus-visible:outline-2 focus-visible:-outline-offset-2"
                             href={`#${encodeURIComponent(heading.slug)}`}
                         >
                             {heading.text}
                         </a>
                         {children.length > 0 && (
-                            <ul class="mb-2 ml-1 border-l border-base-300/60" role="list">
+                            <ul class="subsections relative ms-2 mt-1 grid gap-0.5" role="list">
                                 {children.map((child) => (
                                     <li>
                                         <a
-                                            class="block py-1 pl-3 wrap-anywhere hover:text-base-content focus-visible:outline-2 focus-visible:-outline-offset-2 xl:py-0.5"
+                                            class="relative block py-1 ps-3 text-[0.6875rem] leading-snug font-normal tracking-wide wrap-anywhere text-base-content/65 hover:text-base-content focus-visible:outline-2 focus-visible:-outline-offset-2 xl:py-0.5"
                                             href={`#${encodeURIComponent(child.slug)}`}
                                         >
                                             {child.text}
@@ -64,3 +65,133 @@ for (const heading of headings) {
         </nav>
     </div>
 )}
+
+<style>
+    .subsections::before {
+        position: absolute;
+        inset-inline-start: 0;
+        inset-block: 0;
+        inline-size: 2px;
+        border-radius: 999px;
+        background-color: var(--color-base-300);
+        content: "";
+    }
+
+    li:has(> ul a[aria-current="location"]) > a {
+        color: color-mix(in oklab, var(--color-base-content) 85%, transparent);
+    }
+
+    a[aria-current="location"] {
+        color: var(--color-base-content);
+    }
+
+    a::before {
+        position: absolute;
+        inset-inline-start: 0;
+        inset-block: 0;
+        margin-block: auto;
+        inline-size: 2px;
+        block-size: 0.9em;
+        border-radius: 999px;
+        background-color: currentColor;
+        opacity: 0;
+        content: "";
+    }
+
+    a[aria-current="location"]::before {
+        opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        a {
+            transition: color 150ms ease-out;
+        }
+
+        a::before {
+            transition: opacity 150ms ease-out;
+        }
+    }
+</style>
+
+<script>
+    const contents = document.querySelector<HTMLElement>("[data-article-contents]");
+
+    if (contents) {
+        const sections = Array.from(contents.querySelectorAll<HTMLAnchorElement>("a")).flatMap(
+            (link) => {
+                const heading = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+                return heading ? [{ link, heading }] : [];
+            },
+        );
+        let activeLink: HTMLAnchorElement | undefined;
+        let framePending = false;
+
+        function setActiveLink(link: HTMLAnchorElement | undefined) {
+            if (link === activeLink) return;
+
+            activeLink?.removeAttribute("aria-current");
+            link?.setAttribute("aria-current", "location");
+            activeLink = link;
+        }
+
+        function updateActiveSection() {
+            framePending = false;
+
+            const anchoredSection = sections.find(({ link, heading }) => {
+                if (link.hash !== window.location.hash) return false;
+
+                const scrollMargin = parseFloat(getComputedStyle(heading).scrollMarginTop);
+                return Math.abs(heading.getBoundingClientRect().top - scrollMargin) <= 1;
+            });
+            const root = document.scrollingElement;
+            const atBottom =
+                root &&
+                root.scrollTop > 0 &&
+                root.scrollTop + root.clientHeight >= root.scrollHeight - 1;
+            const readingLine = window.innerHeight / 3;
+            const section =
+                anchoredSection ??
+                (atBottom
+                    ? sections.at(-1)
+                    : sections.findLast(
+                          ({ heading }) => heading.getBoundingClientRect().top <= readingLine,
+                      ));
+
+            setActiveLink((section ?? sections[0])?.link);
+        }
+
+        function scheduleUpdate() {
+            if (framePending) return;
+
+            framePending = true;
+            window.requestAnimationFrame(updateActiveSection);
+        }
+
+        window.addEventListener("scroll", scheduleUpdate, { passive: true });
+        window.addEventListener("resize", scheduleUpdate);
+        window.addEventListener("hashchange", scheduleUpdate);
+        window.addEventListener("pageshow", scheduleUpdate);
+
+        contents.closest("article")?.addEventListener(
+            "scroll",
+            (event) => {
+                const viewer = event.target;
+                if (!(viewer instanceof HTMLElement) || !viewer.matches("[data-pdf-preview]"))
+                    return;
+                if (viewer.scrollTop < 2) return;
+
+                const { top, bottom } = viewer.getBoundingClientRect();
+                if (top >= window.innerHeight || bottom <= 0) return;
+
+                const section = sections.findLast(
+                    ({ heading }) =>
+                        heading.compareDocumentPosition(viewer) & Node.DOCUMENT_POSITION_FOLLOWING,
+                );
+                if (section) setActiveLink(section.link);
+            },
+            { capture: true, passive: true },
+        );
+
+        scheduleUpdate();
+    }
+</script>

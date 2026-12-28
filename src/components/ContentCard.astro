@@ -1,5 +1,6 @@
 ---
 import type { ImageMetadata } from "astro";
+import { Image } from "astro:assets";
 
 interface Props {
     title: string;
@@ -24,14 +25,19 @@ const {
     kind,
     compact = false,
 } = Astro.props;
-const imageSrc = typeof image === "string" ? image : image?.src;
+const imageAttributes = {
+    class: "absolute inset-0 size-full object-cover",
+    alt: imageAlt,
+    loading: eager ? "eager" : "lazy",
+    decoding: "async",
+} as const;
 const Heading = kind ? "h3" : "h2";
 ---
 
 <a
     class:list={[
         "group grid overflow-hidden rounded-xl border border-base-300 bg-base-200/45 hover:border-base-content/35 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-base-content",
-        imageSrc &&
+        image &&
             (compact
                 ? "grid-rows-[auto_1fr]"
                 : "grid-cols-[6rem_minmax(0,1fr)] sm:grid-cols-[15rem_minmax(0,1fr)]"),
@@ -39,20 +45,18 @@ const Heading = kind ? "h3" : "h2";
     href={href}
     aria-label={kind ? `${title} (${kind})` : title}
 >
-    {imageSrc && (
+    {image && (
         <div
             class:list={[
                 "relative overflow-hidden bg-base-200",
                 compact ? "h-48 sm:h-60" : "sm:min-h-40",
             ]}
         >
-            <img
-                class="absolute inset-0 size-full object-cover"
-                src={imageSrc}
-                alt={imageAlt}
-                loading={eager ? "eager" : "lazy"}
-                decoding="async"
-            />
+            {typeof image === "string" ? (
+                <img src={image} {...imageAttributes} />
+            ) : (
+                <Image src={image} {...imageAttributes} />
+            )}
         </div>
     )}
     <div class:list={["wrap-anywhere", compact ? "p-2.5 sm:p-3" : "self-center p-3 sm:p-4"]}>
