@@ -140,7 +140,7 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
 
     const baseIterations = 88;
     const minimumHiddenTime = 10_000;
-    const automaticPresetInterval = 30_000;
+    const automaticPresetCooldown = 30_000;
     const returnTransitionSeconds = 10;
     const automaticTransitionSeconds = 18;
     const animationSpeed = 0.4;
@@ -167,7 +167,7 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
             duration: number;
             amountAt: (progress: number) => number;
         } | null = null;
-        let visibleTimeSinceChange = 0;
+        let visibleCooldownTime = 0;
         let hiddenAt = document.hidden ? Date.now() : null;
         const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
         const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
@@ -242,7 +242,7 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
         }
 
         function changePreset(duration: number) {
-            visibleTimeSinceChange = 0;
+            visibleCooldownTime = 0;
             if (
                 element.hasAttribute("data-rendering") &&
                 !quality.useFallback &&
@@ -306,8 +306,6 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
 
             const delta = Math.min(elapsed / 1000, 0.1);
             seconds += delta * animationSpeed;
-            visibleTimeSinceChange += elapsed;
-
             if (transition) {
                 transition.elapsed += delta;
                 const amount = Math.min(transition.elapsed / transition.duration, 1);
@@ -323,9 +321,11 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
                         transition.amountAt(eased),
                     );
                 }
-            }
-            if (!transition && visibleTimeSinceChange >= automaticPresetInterval) {
-                changePreset(automaticTransitionSeconds);
+            } else {
+                visibleCooldownTime += elapsed;
+                if (visibleCooldownTime >= automaticPresetCooldown) {
+                    changePreset(automaticTransitionSeconds);
+                }
             }
 
             const phase = (seconds * 2 * Math.PI) / 56;
