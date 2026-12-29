@@ -1,17 +1,153 @@
 ---
-title: "Breadboard Motor Controller"
-description: "A closed-loop feedback control circuit to adjust and monitor the speed of a DC motor"
+title: "Mixed-Signal DC Motor Controller"
+description: "Digital encoder pulse counting and analog PI control regulate DC motor speed without a microcontroller. Bench tests characterized steady-state speeds from 300 to 3,300 RPM."
 createdAt: "2025-12-02"
 
 image: "../../assets/projects/motor-controller/final.webp"
-imageAlt: "Picture of feedback control circuit to adjust and monitor the speed of a DC motor"
+imageAlt: "Breadboard motor speed controller wired to a DC motor and optical encoder."
 
-tags: ["Circuit Design", "Oscilloscope", "Breadboard"]
+tags:
+    [
+        "Analog Electronics",
+        "Digital Logic",
+        "Mixed-Signal Circuits",
+        "Feedback Control",
+        "Instrumentation",
+    ]
 featured: true
 ---
 
+import { Image } from "astro:assets";
+import PdfEmbed from "../../components/PdfEmbed.astro";
+
+import prototype from "../../assets/projects/motor-controller/final.webp";
+import schematic from "../../assets/projects/motor-controller/overall.png";
+import task2 from "../../assets/projects/motor-controller/task2.png";
+import task3 from "../../assets/projects/motor-controller/task3.png";
+import latchDelay from "../../assets/projects/motor-controller/latch-delay.webp";
+import speedSweep from "../../assets/projects/motor-controller/speed-sweep.webp";
+
+The controller regulates DC motor speed without a microcontroller by combining digital encoder pulse counting with analog proportional–integral (PI) control. For ENPH 259 at UBC, I built and tested the timing, measurement, PI amplifier, and motor driver stages from lab schematics and integrated them with the supplied motor and encoder.
+
+<figure>
+    <Image
+        src={prototype}
+        alt="Assembled breadboard controller wired to the DC motor and optical encoder at right."
+    />
+    <figcaption>
+        The breadboard prototype connected to the lab-supplied motor and encoder.
+    </figcaption>
+</figure>
+
 # Technical Experience
+
+**Mixed-Signal Electronics**
+
+- Cascaded binary counters, D-type latch, operational amplifiers, BJTs.
+- Schmitt-triggers, digital-to-analog converters (DAC).
+
+**Instrumentation & Debugging**
+
+- Oscilloscope and logic analyzer measurements.
+- Experimental validation of circuit timing against theoretical predictions.
+- Fault isolation through subsystem testing and signal injection.
 
 # Project Overview
 
+## System Architecture
+
+<figure>
+    <Image
+        src={schematic}
+        alt="Complete schematic with the optical sensor, latch/reset generator, speed counter, R-2R DAC, PI error amplifier, and motor driver."
+    />
+    <figcaption>
+        The complete circuit connects the optical sensor and digital timing and counting logic to
+        the analog PI amplifier and motor driver.
+    </figcaption>
+</figure>
+
+## Signal flow
+
+1. The potentiometer establishes the speed setpoint.
+2. The optical encoder generates speed-dependent pulses.
+3. The 8-bit counter counts the pulses over a fixed measurement window.
+4. The D-type latch captures and holds the count.
+5. The R-2R DAC converts the held count into an analog feedback voltage.
+6. The PI controller compares the feedback voltage with the potentiometer setpoint and commands the motor driver.
+
+## Speed Measurement & Timing
+
+The encoder generates ten pulses per revolution. A 5 Hz timing input gives a nominal 200 ms counting window. To estimate the average speed in revolutions per minute, I converted the held count $N$ to revolutions per second and multiplied by 60.
+
+$$
+\frac{N}{10\times 0.2}\times 60 = 30N\,\mathrm{RPM}.
+$$
+
+Integer counts quantize the feedback in 30 RPM steps. A longer window would make each count represent a smaller speed increment, at the cost of less frequent feedback updates.
+
+<figure>
+    <Image src={task2} alt="Pulse counter." />
+    <figcaption>
+        The 8-bit counter counts the pulses made by the encoder in a measurement window, and the
+        R-2R buffered DAC turns it into an analog voltage signal.
+    </figcaption>
+</figure>
+
+The rising LATCH edge triggers the D-latch to capture the count before RESET clears the counter for the next window. I measured the 74HC14 Schmitt trigger's lower threshold at 1.83 V and used it with the RC discharge model to predict the delay. The scope measured **11.9 µs**, about 7.2% above my calculation of 11.1 µs. A pulse shaper turns the delayed edge into a RESET pulse, which the logic analyzer measured at about **500 ns** wide.
+
+<figure>
+    <Image
+        src={latchDelay}
+        alt="Oscilloscope capture of the yellow LATCH signal and the blue delayed edge, with time cursors in the zoomed pane."
+    />
+    <figcaption>
+        The oscilloscope cursors measure 11.9 µs from the rising LATCH edge (yellow) to the delayed
+        edge (blue) that triggers the RESET pulse shaper.
+    </figcaption>
+</figure>
+
+I injected known clock rates and used the logic analyzer to verify that the register held 100 counts at 500 Hz and 222 at 1.11 kHz. An LM741 voltage follower isolates the R–2R ladder from the PI amplifier's input load and preserves the DAC output voltage.
+
+## PI Control & Motor Drive
+
+The PI amplifier uses an op-amp with a resistor and capacitor in series in its feedback path.
+
+<figure>
+    <Image src={task3} alt="PI controller opamp" />
+    <figcaption>PI controller implemented as an analog circuit.</figcaption>
+</figure>
+
+With error $e=V_{\mathrm{set}}-V_{\mathrm{fb}}$, the controller's response is given by:
+
+$$
+V_{\mathrm{cmd}}(s)=V_{\mathrm{set}}(s)+\left(K_p+\frac{K_i}{s}\right)e(s).
+$$
+
+where $s$ is the Laplace variable. In the lab, I assumed ideal op-amp behaviour and operations within the linear region, but in practice a real op-amp has finite open-loop gain, finite bandwidth, and finite slew rate. However, given the relatively slow dynamics of the motor and the low-frequency operation of the speed feedback loop, the op-amp's non-ideal dynamics are expected to have negligible influence on the controller's behaviour under normal operating conditions.
+
+The circuit's component values give nominal gains of $K_p=0.68$ and $K_i=1.0\,\mathrm{s}^{-1}$. Feedforward changes the command as soon as the potentiometer moves. Proportional action responds to the present error, and integral action builds correction when the error persists. The analog amplifier operates continuously on a feedback voltage held constant between digital updates.
+
+The command drives an MJF122 Darlington transistor through a base resistor. The transistor acts as a linear low-side motor driver, and a flyback diode provides a path for the winding current when the transistor turns off.
+
+# Experimental Validation
+
+At each of seven setpoints, I measured the potentiometer voltage with the oscilloscope, let the motor settle, then read the held encoder count with the logic analyzer. I converted those counts to RPM. A linear fit to the seven voltage and speed pairs in the report's table gives about **1,850 RPM/V** over the tested range.
+
+<figure>
+    <Image
+        src={speedSweep}
+        alt="Seven steady-state speed measurements rising from 300 RPM at 0.155 volts to 3,300 RPM at 1.796 volts, with a dashed linear fit."
+    />
+    <figcaption>
+        Encoder-derived steady-state speed increased approximately linearly with setpoint voltage
+        across the seven measured points.
+    </figcaption>
+</figure>
+
 # Full Report
+
+<PdfEmbed
+    src="/assets/projects/motor-controller/report.pdf"
+    title="Motor Speed Controller lab report"
+/>
