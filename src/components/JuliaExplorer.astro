@@ -1,0 +1,259 @@
+---
+import { presets } from "../lib/julia-presets";
+
+const preset = presets[0];
+const families = [
+    { name: "Quadratic", key: "quadratic" },
+    { name: "Cubic", key: "cubic" },
+];
+const coordinates = [
+    { label: "Real part", value: preset.seed[0] },
+    { label: "Imaginary part", value: preset.seed[1] },
+];
+---
+
+<div class="mx-auto my-6 max-w-2xl" data-julia-explorer>
+    <div
+        class="preview relative aspect-square overflow-hidden rounded-xl bg-[#171105]"
+        data-preview
+    >
+        <canvas
+            role="img"
+            aria-label="Quadratic Julia set for the selected complex parameter"
+        ></canvas>
+        <div
+            class="status absolute inset-0 grid place-items-center px-4 text-center text-sm text-amber-100/80"
+            role="status"
+            data-status
+        >
+            Enable JavaScript to use the explorer.
+        </div>
+    </div>
+    <div
+        class="mb-3 inline-flex gap-1 rounded-lg border border-base-300 p-1"
+        role="group"
+        aria-label="Julia family"
+    >
+        {families.map(({ name, key }) => (
+            <button
+                class="rounded-md px-3 py-1.5 text-sm font-medium text-base-content/75 hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-amber-500 aria-pressed:bg-amber-400/25 aria-pressed:text-base-content"
+                type="button"
+                data-family={key}
+                aria-pressed={key === preset.family ? "true" : "false"}
+                disabled
+            >
+                {name}
+            </button>
+        ))}
+    </div>
+    <fieldset class="mt-4 grid gap-3" disabled>
+        <legend class="sr-only">Complex parameter c</legend>
+        {coordinates.map(({ label, value }) => (
+            <div class="grid grid-cols-[minmax(0,1fr)_6rem] items-end gap-4">
+                <label class="grid gap-1.5 text-sm font-medium">
+                    {label}
+                    <input
+                        class="h-9 w-full cursor-pointer accent-amber-500 disabled:cursor-default"
+                        type="range"
+                        min="-2"
+                        max="2"
+                        step="0.001"
+                        value={value}
+                    />
+                </label>
+                <input
+                    class="h-9 w-full rounded-md border border-base-300 bg-base-100 px-2 text-right text-sm tabular-nums"
+                    aria-label={`${label} value`}
+                    type="number"
+                    min="-2"
+                    max="2"
+                    step="any"
+                    value={value}
+                />
+            </div>
+        ))}
+    </fieldset>
+</div>
+
+<style>
+    .preview canvas {
+        width: 100%;
+        height: 100%;
+    }
+
+    .preview canvas,
+    .status:empty {
+        display: none;
+    }
+
+    .preview[data-rendering] canvas {
+        display: block;
+    }
+</style>
+
+<script>
+    import { presets, renderDensity, type FractalView, type Point } from "../lib/julia-presets";
+    import { createJuliaRenderer, maxIterations } from "../lib/julia-renderer";
+
+    function mountExplorer(explorer: HTMLElement) {
+        const preview = explorer.querySelector<HTMLElement>("[data-preview]");
+        const canvas = explorer.querySelector("canvas");
+        const controls = explorer.querySelector("fieldset");
+        const status = explorer.querySelector<HTMLElement>("[data-status]");
+        if (!preview || !canvas || !controls || !status) return;
+
+        const familyButtons = explorer.querySelectorAll<HTMLButtonElement>("[data-family]");
+        const sliders = controls.querySelectorAll<HTMLInputElement>('input[type="range"]');
+        const fields = controls.querySelectorAll<HTMLInputElement>('input[type="number"]');
+        const preset = presets[0];
+        const seed: Point = [...preset.seed];
+
+        let family: FractalView["family"] = preset.family;
+        let renderer: Awaited<ReturnType<typeof createJuliaRenderer>> = null;
+        let startup: AbortController | null = null;
+        let frame = 0;
+
+        const requestDraw = () => {
+            if (!renderer || frame) return;
+            frame = requestAnimationFrame(() => {
+                frame = 0;
+                const { width, height } = preview.getBoundingClientRect();
+                if (!renderer || width < 1 || height < 1) return;
+
+                renderer.draw(
+                    {
+                        width,
+                        height,
+                        origin: [width / 2, height / 2],
+                        planeSize: Math.min(width, height),
+                    },
+                    {
+                        seed,
+                        angle: 0,
+                        center: [0, 0],
+                        zoom: 0.75,
+                        pointer: [0, 0],
+                        density: renderDensity(width, height, window.devicePixelRatio, 864),
+                        iterations: maxIterations,
+                    },
+                );
+                preview.setAttribute("data-rendering", "");
+            });
+        };
+
+        const start = async () => {
+            if (startup) return;
+            const controller = new AbortController();
+
+            startup = controller;
+            controls.disabled = true;
+
+            familyButtons.forEach((button) => button.setAttribute("aria-disabled", "true"));
+
+            preview.removeAttribute("data-rendering");
+
+            renderer?.dispose();
+            renderer = null;
+            status.textContent = "Loading the interactive preview…";
+
+            const next = await createJuliaRenderer(canvas, family, controller.signal, {
+                allowSoftware: true,
+            }).catch(() => null);
+
+            if (controller.signal.aborted) {
+                next?.dispose();
+                return;
+            }
+
+            startup = null;
+            renderer = next;
+
+            familyButtons.forEach((button) => {
+                button.disabled = !renderer;
+                button.removeAttribute("aria-disabled");
+            });
+
+            if (!renderer) {
+                status.textContent = "WebGL is unavailable in this browser.";
+                return;
+            }
+
+            renderer.setPalette("gold");
+
+            controls.disabled = false;
+            status.textContent = "";
+            requestDraw();
+        };
+
+        familyButtons.forEach((button) => {
+            button.addEventListener("click", () => {
+                const nextFamily = button.dataset.family === "cubic" ? "cubic" : "quadratic";
+                if (startup || nextFamily === family) return;
+
+                family = nextFamily;
+
+                familyButtons.forEach((choice) =>
+                    choice.setAttribute("aria-pressed", String(choice === button)),
+                );
+
+                canvas.setAttribute(
+                    "aria-label",
+                    `Julia set for the selected ${family} polynomial and complex parameter`,
+                );
+
+                void start();
+            });
+        });
+
+        sliders.forEach((slider, index) => {
+            const field = fields[index];
+            if (!field) return;
+
+            slider.addEventListener("input", () => {
+                seed[index] = slider.valueAsNumber;
+                field.value = slider.value;
+                requestDraw();
+            });
+
+            field.addEventListener("input", () => {
+                if (!field.validity.valid || !Number.isFinite(field.valueAsNumber)) return;
+                seed[index] = field.valueAsNumber;
+                slider.value = field.value;
+                requestDraw();
+            });
+
+            field.addEventListener("blur", () => {
+                field.value = String(seed[index]);
+            });
+        });
+
+        canvas.addEventListener("webglcontextlost", (event) => {
+            event.preventDefault();
+            startup?.abort();
+            startup = null;
+            renderer = null;
+
+            controls.disabled = true;
+            familyButtons.forEach((button) => {
+                button.disabled = true;
+                button.removeAttribute("aria-disabled");
+            });
+            preview.removeAttribute("data-rendering");
+            status.textContent = "The WebGL context was lost.";
+        });
+        canvas.addEventListener("webglcontextrestored", () => void start());
+
+        new ResizeObserver(requestDraw).observe(preview);
+        const visibility = new IntersectionObserver(
+            ([entry]) => {
+                if (!entry.isIntersecting) return;
+                visibility.disconnect();
+                void start();
+            },
+            { rootMargin: "160px" },
+        );
+        visibility.observe(explorer);
+    }
+
+    document.querySelectorAll<HTMLElement>("[data-julia-explorer]").forEach(mountExplorer);
+</script>
