@@ -1,4 +1,4 @@
-import { renderDensity } from "./julia-presets";
+import { renderDensity } from "./presets";
 
 const frameIntervals = [1000 / 60, 1000 / 45, 1000 / 30, 1000 / 24];
 const iterationScales = [1, 0.85, 0.72];

@@ -20,8 +20,12 @@ const brandIcons = new Map([
 const brandPath = brandIcons.get(name);
 const linkPath =
     "M10 13a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.7 1.7m2.7 5a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.7-1.7";
-const externalLinkPath = "M13 5h6v6m0-6-9 9m8-1v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5";
-const path = brandPath ?? (name === "external-link" ? externalLinkPath : linkPath);
+const lineIcons = new Map([
+    ["arrow-up-right", "M6 18 18 6M8 6h10v10"],
+    ["external-link", "M13 5h6v6m0-6-9 9m8-1v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"],
+    ["info-circle", "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v5m0-8h.01"],
+]);
+const path = brandPath ?? lineIcons.get(name) ?? linkPath;
 ---
 
 <svg

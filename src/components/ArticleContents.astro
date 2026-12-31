@@ -36,11 +36,11 @@ for (const heading of headings) {
             <p id="article-contents-title" class="mb-2 text-sm font-semibold xl:sr-only">
                 On this page
             </p>
-            <ul class="grid gap-1.5 uppercase" role="list">
+            <ul class="grid" role="list">
                 {sections.map(({ heading, children }) => (
                     <li>
                         <a
-                            class="relative block py-1.5 ps-2 text-xs leading-snug font-semibold tracking-wide wrap-anywhere hover:text-base-content focus-visible:outline-2 focus-visible:-outline-offset-2"
+                            class="relative block py-1.5 ps-2 text-xs leading-snug uppercase font-semibold tracking-wide wrap-anywhere hover:text-base-content focus-visible:outline-2 focus-visible:-outline-offset-2"
                             href={`#${encodeURIComponent(heading.slug)}`}
                         >
                             {heading.text}

@@ -1,5 +1,5 @@
 ---
-import { fallbackUrl, fallbackWidths, type Theme } from "../lib/julia-presets";
+import { fallbackUrl, fallbackWidths, type Theme } from "../lib/julia/presets";
 
 const stillSources = (theme: Theme) =>
     fallbackWidths.map((width) => `${fallbackUrl(0, theme, width)} ${width}w`).join(", ");
@@ -133,10 +133,10 @@ const stillSizes = "(width < 48rem) max(142vw, 104svh), max(94vw, 108svh)";
         presets,
         renderDensity,
         type FractalParameters,
-    } from "../lib/julia-presets";
-    import { createJuliaQuality, maximumResolutionScale } from "../lib/julia-quality";
-    import { planPresetTransition, type JuliaViewport } from "../lib/julia-transition";
-    import { createJuliaRenderer, maxIterations } from "../lib/julia-renderer";
+    } from "../lib/julia/presets";
+    import { createJuliaQuality, maximumResolutionScale } from "../lib/julia/quality";
+    import { createJuliaRenderer, maxIterations, type JuliaViewport } from "../lib/julia/renderer";
+    import { planPresetTransition } from "../lib/julia/transition";
 
     const baseIterations = 88;
     const minimumHiddenTime = 10_000;

@@ -6,14 +6,8 @@ import {
     type FractalParameters,
     type FractalView,
     type Point,
-} from "./julia-presets";
-
-export type JuliaViewport = {
-    width: number;
-    height: number;
-    origin: Point;
-    planeSize: number;
-};
+} from "./presets";
+import type { JuliaViewport } from "./renderer";
 
 const columns = 12;
 const rows = 10;

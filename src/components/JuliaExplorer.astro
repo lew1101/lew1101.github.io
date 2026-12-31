@@ -1,5 +1,5 @@
 ---
-import { presets } from "../lib/julia-presets";
+import { presets } from "../lib/julia/presets";
 
 const preset = presets[0];
 const families = [
@@ -92,8 +92,8 @@ const coordinates = [
 </style>
 
 <script>
-    import { presets, renderDensity, type FractalView, type Point } from "../lib/julia-presets";
-    import { createJuliaRenderer, maxIterations } from "../lib/julia-renderer";
+    import { presets, renderDensity, type FractalView, type Point } from "../lib/julia/presets";
+    import { createJuliaRenderer, maxIterations } from "../lib/julia/renderer";
 
     function mountExplorer(explorer: HTMLElement) {
         const preview = explorer.querySelector<HTMLElement>("[data-preview]");

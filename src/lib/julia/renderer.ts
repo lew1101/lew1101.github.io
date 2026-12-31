@@ -1,7 +1,13 @@
-import type { FractalView, Point } from "./julia-presets";
-import type { JuliaViewport } from "./julia-transition";
+import type { FractalView, Point } from "./presets";
 
 export const maxIterations = 144;
+
+export type JuliaViewport = {
+    width: number;
+    height: number;
+    origin: Point;
+    planeSize: number;
+};
 
 type JuliaFrame = {
     seed: Point;
@@ -178,6 +184,7 @@ const palettes = {
 async function createProgram(gl: WebGLRenderingContext, fragment: string, signal: AbortSignal) {
     const program = gl.createProgram();
     if (!program) return null;
+
     const parallel = gl.getExtension("KHR_parallel_shader_compile");
     for (const [type, source] of [
         [gl.VERTEX_SHADER, vertexSource],
@@ -323,6 +330,7 @@ export async function createJuliaRenderer(
 
         const scaleX = bufferWidth / width;
         const scaleY = bufferHeight / height;
+
         gl.uniform2f(viewOrigin, origin[0] * scaleX, origin[1] * scaleY);
         gl.uniform2f(planeSize, span * scaleX, span * scaleY);
         gl.uniform2f(pointer, ...offset);
